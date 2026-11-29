@@ -23,6 +23,7 @@ export const generatedTargetKey = (filePath: string): string => {
 
 export const validateGeneratedTargets = (filePaths: string[]): Set<string> => {
   const targets = new Set<string>();
+  const existingTargets = new Map<string, string>();
 
   for (const filePath of filePaths) {
     assertNotNextReservedFile(filePath);
@@ -33,6 +34,18 @@ export const validateGeneratedTargets = (filePaths: string[]): Set<string> => {
       throw new Error(`Generation target collision at ${filePath}: duplicate output path.`);
     }
     targets.add(key);
+
+    const stat = fs.statSync(filePath, { bigint: true, throwIfNoEntry: false });
+    if (stat) {
+      const identity = `${stat.dev}:${stat.ino}`;
+      const previousTarget = existingTargets.get(identity);
+      if (previousTarget !== undefined) {
+        throw new Error(
+          `Generation target collision at ${filePath}: same file as ${previousTarget}.`,
+        );
+      }
+      existingTargets.set(identity, filePath);
+    }
 
     if (
       fs.existsSync(filePath) &&

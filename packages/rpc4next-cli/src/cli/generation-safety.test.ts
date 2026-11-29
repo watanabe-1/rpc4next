@@ -163,6 +163,56 @@ describe("generation target safety", () => {
     expect(snapshot()).toEqual(before);
   });
 
+  describe.each([
+    ["rpc.ts", "rpc-test-manifest.ts", undefined],
+    ["rpc.ts", "custom-manifest.ts", "custom-manifest.ts"],
+    ["rpc.ts", "app/a/contract.ts", undefined],
+    ["rpc-test-manifest.ts", "app/a/contract.ts", undefined],
+    ["app/a/contract.ts", "app/b/contract.ts", undefined],
+  ] as const)("hardlink aliases %s and %s", (left, right, manifest) => {
+    const options = {
+      paramsFile: "contract.ts",
+      ...(manifest ? { testManifestOutputPath: manifest } : {}),
+    };
+
+    const linkTargets = () => {
+      const source = path.join(tmpDir, left);
+      const target = path.join(tmpDir, right);
+      if (fs.existsSync(target)) fs.unlinkSync(target);
+      fs.linkSync(source, target);
+      const a = fs.statSync(source, { bigint: true });
+      const b = fs.statSync(target, { bigint: true });
+      expect([a.dev, a.ino]).toEqual([b.dev, b.ino]);
+    };
+
+    it.each([false, true])("rejects before any mutation (check=%s)", (check) => {
+      linkTargets();
+      const before = snapshot();
+      const writeSpy = vi.spyOn(fs, "writeFileSync");
+      const removeSpy = vi.spyOn(fs, "rmSync");
+      expect(handleCli("app", "rpc.ts", { ...options, check }, logger)).toBe(1);
+      expect(logger.error).toHaveBeenLastCalledWith(expect.stringContaining("same file as"));
+      expect(snapshot()).toEqual(before);
+      expect(writeSpy).not.toHaveBeenCalled();
+      expect(removeSpy).not.toHaveBeenCalled();
+    });
+
+    it.each([generate, checkGenerated])("protects direct generator calls", (run) => {
+      linkTargets();
+      const before = snapshot();
+      expect(() =>
+        run({
+          baseDir: path.join(tmpDir, "app"),
+          outputPath: path.join(tmpDir, "rpc.ts"),
+          paramsFileName: options.paramsFile,
+          ...(manifest ? { testManifestOutputPath: path.join(tmpDir, manifest) } : {}),
+          logger,
+        }),
+      ).toThrow("same file as");
+      expect(snapshot()).toEqual(before);
+    });
+  });
+
   it("preserves generated files with a different name during stale contract cleanup", () => {
     writeTree(tmpDir, { app: { stale: { "other.ts": generated } } });
     const otherFile = path.join(tmpDir, "app", "stale", "other.ts");
