@@ -1,7 +1,7 @@
 import type { ContentType } from "../lib/content-type-types";
 import type { SuccessfulHttpStatusCode } from "../lib/http-status-code-types";
 import type { RpcErrorEnvelope } from "../server/error";
-import type { TypedNextResponse } from "../server/types";
+import type { TypedBodyResponse, TypedNextResponse } from "../server/types";
 
 type SuccessfulResponse<TResponse> =
   TResponse extends TypedNextResponse<unknown, infer TStatus, ContentType>
@@ -29,19 +29,24 @@ type FormDataContentType = "multipart/form-data" | "application/x-www-form-urlen
 type NoBodyStatus = 101 | 204 | 205 | 304;
 
 type ParsedPayload<TResponse> =
-  TResponse extends TypedNextResponse<infer TData, infer TStatus, infer TContentType>
+  TResponse extends TypedBodyResponse<infer TData, infer TStatus, infer TContentType>
     ? TStatus extends NoBodyStatus
       ? undefined
-      : ParsedPayloadByContentType<TData, TContentType>
-    : TResponse extends { json: () => Promise<infer TPayload> }
-      ? TPayload
-      : never;
+      : ParsedPayloadByContentType<TData, TContentType, unknown>
+    : TResponse extends TypedNextResponse<infer TData, infer TStatus, infer TContentType>
+      ? TStatus extends NoBodyStatus
+        ? undefined
+        : ParsedPayloadByContentType<TData, TContentType, TData>
+      : TResponse extends { json: () => Promise<infer TPayload> }
+        ? TPayload
+        : never;
 
 type ParsedPayloadByContentType<
   TData,
   TContentType extends ContentType,
+  TJson,
 > = TContentType extends JsonContentType
-  ? TData
+  ? TJson
   : TContentType extends TextContentType
     ? TData extends string
       ? TData

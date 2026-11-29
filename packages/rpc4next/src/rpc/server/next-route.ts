@@ -36,7 +36,7 @@ import {
   type StandardSchemaV1,
   type StandardSchemaV1Issue,
 } from "./standard-schema";
-import type { Params, Query, ResponseHelpers, TypedNextResponse } from "./types";
+import type { Params, Query, ResponseHelpers, TypedBodyResponse, TypedNextResponse } from "./types";
 
 // oxlint-disable-next-line typescript/no-explicit-any -- Procedure error handlers must preserve user-defined error catalog variance.
 type AnyProcedureOnError<TErrorCatalog extends RpcErrorCatalog = any> = ProcedureOnError<
@@ -373,29 +373,37 @@ type NormalizeProcedureObjectOutputResult<
   : NormalizeProcedureHandlerResult<Omit<TResult, "status"> & { status: TStatus }>;
 
 type NormalizeProcedureOutputResult<TResult, TProcedure extends ProcedureTypeCarrier> =
-  TResult extends TypedNextResponse<unknown, infer TStatus, infer TContentType>
+  TResult extends TypedBodyResponse<unknown, infer TStatus, infer TContentType>
     ? TStatus extends SuccessfulHttpStatusCode
       ? InferProcedureDefinition<TProcedure> extends {
           output: { response?: infer TOutput };
         }
-        ? TypedNextResponse<
-            TContentType extends "application/json" ? JsonParsed<TOutput> : TOutput,
-            TStatus,
-            TContentType
-          >
+        ? TypedBodyResponse<TOutput, TStatus, TContentType>
         : TResult
       : TResult
-    : TResult extends Response | NextResponse
-      ? TResult
-      : TResult extends { redirect: string }
-        ? NormalizeProcedureHandlerResult<TResult>
-        : TResult extends object
-          ? NormalizeProcedureObjectOutputResult<
-              TResult,
-              TProcedure,
-              TResult extends { status?: infer TStatus } ? ResolveStatus<TStatus, 200> : 200
+    : TResult extends TypedNextResponse<unknown, infer TStatus, infer TContentType>
+      ? TStatus extends SuccessfulHttpStatusCode
+        ? InferProcedureDefinition<TProcedure> extends {
+            output: { response?: infer TOutput };
+          }
+          ? TypedNextResponse<
+              TContentType extends "application/json" ? JsonParsed<TOutput> : TOutput,
+              TStatus,
+              TContentType
             >
-          : NormalizeProcedureHandlerResult<TResult>;
+          : TResult
+        : TResult
+      : TResult extends Response | NextResponse
+        ? TResult
+        : TResult extends { redirect: string }
+          ? NormalizeProcedureHandlerResult<TResult>
+          : TResult extends object
+            ? NormalizeProcedureObjectOutputResult<
+                TResult,
+                TProcedure,
+                TResult extends { status?: infer TStatus } ? ResolveStatus<TStatus, 200> : 200
+              >
+            : NormalizeProcedureHandlerResult<TResult>;
 
 type InferProcedureOnErrorResponse<TOnError extends AnyProcedureOnError> =
   NormalizeProcedureHandlerResult<Awaited<ReturnType<TOnError>>>;
