@@ -16,7 +16,7 @@ import {
   generatedTargetKey,
   validateGeneratedTargets,
 } from "../core/generated-file-safety.js";
-import { toPosixPath } from "../core/path-utils.js";
+import { isPathWithin, toPosixPath } from "../core/path-utils.js";
 import { generate, resolveTestManifestOutputPath } from "../generator.js";
 import type { ExitCode, Logger } from "../types.js";
 import {
@@ -106,11 +106,8 @@ const resolveInitConfig = (options: InitCommandOptions): InitConfig => {
     if (fs.existsSync(target) && !fs.statSync(target).isFile()) {
       throw new Error(`Init target ${target} must be a file.`);
     }
-    if (baseDir === "src/app") {
-      const fromRootApp = path.relative(path.resolve("app"), path.resolve(target));
-      if (fromRootApp === "" || (!fromRootApp.startsWith("..") && !path.isAbsolute(fromRootApp))) {
-        throw new Error(`Init target ${target} would create a root app and hide src/app.`);
-      }
+    if (baseDir === "src/app" && isPathWithin(target, "app")) {
+      throw new Error(`Init target ${target} would create a root app and hide src/app.`);
     }
     let parent = path.dirname(path.resolve(target));
     while (!fs.existsSync(parent) && parent !== path.dirname(parent)) {

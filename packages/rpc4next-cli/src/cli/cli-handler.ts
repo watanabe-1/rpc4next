@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { EXIT_FAILURE, EXIT_SUCCESS } from "./constants.js";
 import { assertNotNextReservedFile } from "./core/generated-file-safety.js";
-import { toPosixPath } from "./core/path-utils.js";
+import { isPathWithin, toPosixPath } from "./core/path-utils.js";
 import { checkGenerated, generate } from "./generator.js";
 import type { CliOptions, ExitCode, Logger } from "./types.js";
 import { setupWatcher } from "./watcher.js";
@@ -80,9 +80,8 @@ export const isValidParamsFileName = (paramsFileName: string): boolean => {
 export const isWithinCwd = (resolvedPath: string): boolean => {
   const cwd = getRealPathForContainment(path.resolve(process.cwd()));
   const targetPath = getRealPathForContainment(resolvedPath);
-  const relativePath = path.relative(cwd, targetPath);
 
-  return relativePath === "" || (!relativePath.startsWith("..") && !path.isAbsolute(relativePath));
+  return isPathWithin(targetPath, cwd);
 };
 
 export const getRealPathForContainment = (resolvedPath: string): string => {

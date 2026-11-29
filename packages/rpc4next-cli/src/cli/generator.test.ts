@@ -626,6 +626,55 @@ describe("generate", () => {
     }
   });
 
+  it.each(["..stale", "...stale"])("checks and removes stale contracts below %s", (staleName) => {
+    const tmpDir = makeTempDir();
+    const appDir = path.join(tmpDir, "app");
+    const contractName = "route-contract.ts";
+    const stalePath = path.join(appDir, staleName, contractName);
+    const staleContent = `${ROUTE_CONTRACT_GENERATED_MARKER}\nstale contract`;
+    const manualContent = "// handwritten contract";
+
+    try {
+      writeTree(tmpDir, {
+        app: { current: { "route.ts": "export const GET = () => new Response();" } },
+        generated: {},
+      });
+      const options = {
+        baseDir: appDir,
+        outputPath: path.join(tmpDir, "generated", "rpc.ts"),
+        paramsFileName: contractName,
+        logger,
+      };
+      generate(options);
+      writeTree(tmpDir, {
+        app: {
+          [staleName]: { [contractName]: staleContent },
+          "..manual": { [contractName]: manualContent },
+        },
+        outside: { [contractName]: staleContent },
+      });
+
+      expect(checkGenerated(options)).toBe(false);
+      expect(logger.error).toHaveBeenCalledWith(
+        `Generated params file should be removed: ${path.relative(process.cwd(), stalePath)}`,
+      );
+      expect(fs.readFileSync(stalePath, "utf8")).toBe(staleContent);
+
+      generate(options);
+      expect(fs.existsSync(stalePath)).toBe(false);
+      expect(fs.existsSync(path.join(appDir, "current", contractName))).toBe(true);
+      expect(fs.readFileSync(path.join(appDir, "..manual", contractName), "utf8")).toBe(
+        manualContent,
+      );
+      expect(fs.readFileSync(path.join(tmpDir, "outside", contractName), "utf8")).toBe(
+        staleContent,
+      );
+      expect(checkGenerated(options)).toBe(true);
+    } finally {
+      cleanupTempDir(tmpDir);
+    }
+  });
+
   it("keeps watch cleanup separate for different contract filenames", () => {
     const tmpDir = makeTempDir();
     const appDir = path.join(tmpDir, "app");

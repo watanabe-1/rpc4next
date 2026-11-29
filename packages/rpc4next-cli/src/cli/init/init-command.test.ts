@@ -234,6 +234,31 @@ describe("handleInitCommand", () => {
     expect(fs.existsSync("app")).toBe(false);
   });
 
+  it.each([{}, { force: true }, { dryRun: true }])(
+    "accepts two-dot output directories with %j",
+    (options) => {
+      writeTree(process.cwd(), {
+        "rpc4next.config.json": JSON.stringify({
+          baseDir: "src/app",
+          outputPath: "..generated/rpc.ts",
+          testManifestOutputPath: "..manifests/rpc.ts",
+        }),
+        src: { app: { api: { "route.ts": "export const GET = () => new Response();" } } },
+      });
+      const appDir = findPagesDir(process.cwd()).appDir;
+
+      expect(handleInitCommand(options, logger)).toBe(0);
+      expect(logger.error).not.toHaveBeenCalled();
+      expect(findPagesDir(process.cwd()).appDir).toBe(appDir);
+      expect(fs.existsSync("app")).toBe(false);
+      expect(fs.existsSync("..generated/rpc.ts")).toBe(!options.dryRun);
+      expect(fs.existsSync("..manifests/rpc.ts")).toBe(!options.dryRun);
+      expect(logger.info).toHaveBeenCalledWith(
+        `${options.dryRun ? "dry-run" : "created"} ..generated/rpc.ts`,
+      );
+    },
+  );
+
   it("preserves omission of paramsFile in existing config", () => {
     const config = '{"baseDir":"src/app","outputPath":"types/api.ts"}';
     writeTree(process.cwd(), {
@@ -288,6 +313,29 @@ describe("handleInitCommand", () => {
   describe.each([{}, { force: true }, { dryRun: true }])(
     "generation target preflight %j",
     (options) => {
+      it.each(["outputPath", "testManifestOutputPath"])(
+        "rejects %s below a two-dot child of root app before writing",
+        (field) => {
+          const target = "app/..generated/rpc.ts";
+          const config = JSON.stringify({
+            baseDir: "src/app",
+            outputPath: "types/api.ts",
+            [field]: target,
+          });
+          writeTree(process.cwd(), { "rpc4next.config.json": config, src: { app: {} } });
+
+          expect(handleInitCommand(options, logger)).toBe(1);
+          expect(logger.error).toHaveBeenCalledWith(
+            `Failed to initialize rpc4next: Init target ${target} would create a root app and hide src/app.`,
+          );
+          expect(fs.readFileSync("rpc4next.config.json", "utf8")).toBe(config);
+          expect(fs.existsSync("app")).toBe(false);
+          expect(fs.readdirSync("src/app")).toEqual([]);
+          expect(fs.existsSync("src/lib")).toBe(false);
+          expect(fs.existsSync("types")).toBe(false);
+        },
+      );
+
       it.each([
         { outputPath: "src/app/api/rpc-contract.ts", paramsFile: "rpc-contract.ts" },
         {

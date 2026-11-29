@@ -1,5 +1,16 @@
 import path from "node:path";
 
+// Checks lexical containment; callers resolve symlinks when required.
+export const isPathWithin = (targetPath: string, baseDir: string): boolean => {
+  const relativePath = path.relative(path.resolve(baseDir), path.resolve(targetPath));
+
+  return (
+    relativePath !== ".." &&
+    !relativePath.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relativePath)
+  );
+};
+
 export const createRelativeImportPath = (outputFile: string, inputFile: string) => {
   let relativePath = toPosixPath(path.relative(path.dirname(outputFile), inputFile)).replace(
     /\.tsx?$/,
