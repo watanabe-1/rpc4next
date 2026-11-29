@@ -1301,6 +1301,15 @@ If page middleware returns a result to render, later middleware and the handler
 are skipped, but any remaining `params` and `query` contracts are validated
 before rendering. A validation failure is handled instead of rendering.
 
+The render callback's types include both middleware exits and normal completion.
+Without an output schema, `data` includes the possible terminal bodies (including
+`undefined` when a terminal result has no body). With `.output(schema)`, `data`
+has the schema's parsed output type on either path. Context added after a possible
+exit is not guaranteed to exist in the renderer; narrow the value before using
+properties that are only available on some paths. Context established before
+every possible exit remains available. Builder pages without `.handle()` continue
+to omit `data` from the render context.
+
 Page procedures receive a synthetic `request` containing the URL, not the
 incoming headers or cookies. For page authentication, declare `.headers(...)`
 or `.cookies(...)` before the authentication middleware and use the validated

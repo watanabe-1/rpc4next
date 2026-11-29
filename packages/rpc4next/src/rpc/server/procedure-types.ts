@@ -147,6 +147,8 @@ export interface ProcedureDefinition<
   output?: ProcedureOutputContract<TRouteResponse>;
   meta?: TMeta;
   route?: TRoute;
+  /** Type-only record of middleware exits and the context available at each exit. */
+  readonly pageTerminalStates?: { result: unknown; ctx: object };
 }
 
 export type EmptyProcedureDefinition = ProcedureDefinition<
