@@ -208,6 +208,165 @@ describe("createNextPage", () => {
     },
   );
 
+  it.each([false, true])(
+    "types terminal data and context together (cached: %s)",
+    async (cached) => {
+      const later = vi.fn<() => { ctx: { name: string } }>(() => ({ ctx: { name: "fresh" } }));
+      const handler = vi.fn<() => { body: { name: string } }>(() => ({ body: { name: "fresh" } }));
+      const built = procedure
+        .use(() => ({ ctx: { requestId: "request" } }))
+        .use(async () => (cached ? { body: { cached: true as const } } : undefined))
+        .forRoute(pageRouteContract)
+        .params(paramsSchema)
+        .use(later)
+        .handle(handler);
+      const page = built.page((context) => {
+        expectTypeOf(context.data).toEqualTypeOf<{ cached: true } | { name: string }>();
+        expectTypeOf(context.ctx.requestId).toBeString();
+        const unsafe = () => {
+          // @ts-expect-error terminal data need not contain the handler's name
+          context.data.name.toUpperCase();
+          // @ts-expect-error later middleware may not have executed
+          context.ctx.name.toUpperCase();
+        };
+        void unsafe;
+        if ("name" in context.data) return context.data.name.toUpperCase();
+
+        return "cached";
+      });
+      const direct = basecreateNextPage(built, ({ data }) => {
+        expectTypeOf(data).toEqualTypeOf<{ cached: true } | { name: string }>();
+
+        return "name" in data ? data.name.toUpperCase() : "cached";
+      });
+      const props = { params: Promise.resolve({ id: "photo-1" }) };
+      await expect(page(props)).resolves.toBe(cached ? "cached" : "FRESH");
+      await expect(direct(props)).resolves.toBe(cached ? "cached" : "FRESH");
+      expect(later).toHaveBeenCalledTimes(cached ? 0 : 2);
+      expect(handler).toHaveBeenCalledTimes(cached ? 0 : 2);
+    },
+  );
+
+  it("does not treat an empty middleware object as a page exit", async () => {
+    const builder = procedure
+      .forRoute(pageRouteContract)
+      .params(paramsSchema)
+      .use(() => ({}))
+      .use(() => ({ ctx: { name: "fresh" } }));
+    const page = builder
+      .handle(({ ctx }) => ({ body: { name: ctx.name } }))
+      .page(({ data, ctx }) => {
+        expectTypeOf(data).toEqualTypeOf<{ name: string }>();
+        expectTypeOf(ctx.name).toBeString();
+
+        return data.name + ctx.name;
+      });
+    const builderPage = builder.page(({ ctx }) => {
+      expectTypeOf(ctx.name).toBeString();
+
+      return ctx.name;
+    });
+    const props = { params: Promise.resolve({ id: "photo-1" }) };
+    await expect(page(props)).resolves.toBe("freshfresh");
+    await expect(builderPage(props)).resolves.toBe("fresh");
+  });
+
+  it("keeps unknown structural terminal bodies unknown", async () => {
+    const built = procedure
+      .forRoute(pageRouteContract)
+      .params(paramsSchema)
+      .use(() => ({ body: { cached: true } }))
+      .handle(() => ({ body: { name: "fresh" } }));
+    const page = basecreateNextPage(
+      {
+        definition: { route: built.definition.route, input: built.definition.input },
+        middlewares: built.middlewares,
+        handler: built.handler,
+        middlewareTerminalResult: undefined as unknown,
+      },
+      ({ data }) => {
+        expectTypeOf(data).toBeUnknown();
+        const unsafe = () => {
+          if (data !== undefined) {
+            // @ts-expect-error unknown terminal bodies cannot be narrowed to handler data
+            data.name.toUpperCase();
+          }
+        };
+        void unsafe;
+
+        return data;
+      },
+    );
+    await expect(page({ params: Promise.resolve({ id: "photo-1" }) })).resolves.toEqual({
+      cached: true,
+    });
+  });
+
+  it("includes undefined for terminal results without a body", async () => {
+    const page = procedure
+      .forRoute(pageRouteContract)
+      .params(paramsSchema)
+      .use(() => ({ status: 204 as const }))
+      .handle(() => ({ body: { name: "fresh" } }))
+      .page(({ data }) => {
+        expectTypeOf(data).toEqualTypeOf<{ name: string } | undefined>();
+
+        return data?.name ?? "empty";
+      });
+    await expect(page({ params: Promise.resolve({ id: "photo-1" }) })).resolves.toBe("empty");
+  });
+
+  it("uses parsed output for terminal data while retaining terminal context", async () => {
+    const page = procedure
+      .forRoute(pageRouteContract)
+      .params(paramsSchema)
+      .use(() => ({ body: "cached" }))
+      .use(() => ({ ctx: { name: "fresh" } }))
+      .output(z.string().transform((name) => ({ length: name.length })))
+      .handle(() => ({ body: "fresh" }))
+      .page(({ data, ctx }) => {
+        expectTypeOf(data).toEqualTypeOf<{ length: number }>();
+        const unsafe = () => {
+          // @ts-expect-error output parsing does not execute skipped context middleware
+          ctx.name.toUpperCase();
+        };
+        void unsafe;
+
+        return data.length;
+      });
+    await expect(page({ params: Promise.resolve({ id: "photo-1" }) })).resolves.toBe(6);
+  });
+
+  it.each([false, true])(
+    "tracks multiple exits in builder pages (first exit: %s)",
+    async (firstExit) => {
+      const builder = procedure
+        .use(() => ({ ctx: { requestId: "request" } }))
+        .use(() => (firstExit ? { body: "first" } : { ctx: { first: true } }))
+        .use(() => ({ body: "second", ctx: { ignored: true } }))
+        .forRoute(pageRouteContract)
+        .params(paramsSchema)
+        .use(() => ({ ctx: { last: true } }));
+      const page = builder.page((context) => {
+        expectTypeOf(context.ctx.requestId).toBeString();
+        const unsafe = () => {
+          // @ts-expect-error the first exit precedes the first context extension
+          void context.ctx.first;
+          // @ts-expect-error a terminal result's ctx extension is not applied
+          void context.ctx.ignored;
+          // @ts-expect-error the final context middleware may be skipped
+          void context.ctx.last;
+          // @ts-expect-error builder pages do not expose data
+          void context.data;
+        };
+        void unsafe;
+
+        return context.ctx.requestId;
+      });
+      await expect(page({ params: Promise.resolve({ id: "photo-1" }) })).resolves.toBe("request");
+    },
+  );
+
   it("validates render inputs after an early terminal middleware result", async () => {
     const laterMiddleware = vi.fn<() => undefined>(() => undefined);
     const handler = vi.fn<() => { body: string }>(() => ({ body: "handler" }));
