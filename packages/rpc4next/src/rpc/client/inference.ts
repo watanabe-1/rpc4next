@@ -65,9 +65,11 @@ export type ErrorResponsePayload<TResponse> = [ErrorResponse<Awaited<TResponse>>
   ? never
   : ParsedPayload<ErrorResponse<Awaited<TResponse>>>;
 
+type ErrorCodeFromPayload<TPayload> =
+  TPayload extends RpcErrorEnvelope<infer TCode, unknown> ? TCode : never;
+
 /** Infers the rpc4next error code union from a typed non-2xx error payload. */
-export type ErrorResponseCode<TResponse> =
-  ErrorResponsePayload<TResponse> extends RpcErrorEnvelope<infer TCode, unknown> ? TCode : never;
+export type ErrorResponseCode<TResponse> = ErrorCodeFromPayload<ErrorResponsePayload<TResponse>>;
 
 type RpcRequestInput<TMethod> = TMethod extends { (...args: infer TArgs): unknown }
   ? TArgs extends []
