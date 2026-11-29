@@ -1,7 +1,12 @@
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { createRelativeImportPath, relativeFromRoot, toPosixPath } from "./path-utils.js";
+import {
+  createRelativeImportPath,
+  isPathWithin,
+  relativeFromRoot,
+  toPosixPath,
+} from "./path-utils.js";
 
 describe("createRelativeImportPath", () => {
   it("should return a relative path between two files", () => {
@@ -91,5 +96,30 @@ describe("relativeFromRoot", () => {
     expect(toPosixPath(result)).toBe("..");
 
     vi.restoreAllMocks();
+  });
+});
+
+describe("isPathWithin", () => {
+  it.each([
+    [".", true],
+    ["generated/rpc.ts", true],
+    ["..generated/rpc.ts", true],
+    ["..manifests/rpc.ts", true],
+    ["...cache/rpc.ts", true],
+    ["generated/..nested/rpc.ts", true],
+    ["generated/../..generated/rpc.ts", true],
+    ["..", false],
+    ["../outside.ts", false],
+    ["../project-sibling/rpc.ts", false],
+    ["generated/../../outside.ts", false],
+  ])("checks %s against its base directory: %s", (target, expected) => {
+    const baseDir = path.resolve("project");
+
+    expect(isPathWithin(path.resolve(baseDir, target), baseDir)).toBe(expected);
+  });
+
+  it.skipIf(process.platform !== "win32")("rejects paths on another drive or UNC share", () => {
+    expect(isPathWithin("D:\\project\\rpc.ts", "C:\\project")).toBe(false);
+    expect(isPathWithin("\\\\server\\other\\rpc.ts", "\\\\server\\project")).toBe(false);
   });
 });

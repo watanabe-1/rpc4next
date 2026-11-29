@@ -73,6 +73,39 @@ describe("handleCli", () => {
     });
   });
 
+  describe.each([false, true])("two-dot child paths with check=%s", (check) => {
+    it.each([
+      { baseDir: "..app", outputPath: "generated/rpc.ts" },
+      { baseDir, outputPath: "..generated/rpc.ts" },
+      {
+        baseDir,
+        outputPath: "generated/rpc.ts",
+        testManifestOutputPath: "..manifests/rpc.ts",
+      },
+    ])("accepts valid child paths: %j", (paths) => {
+      const options: CliOptions = { check, testManifestOutputPath: paths.testManifestOutputPath };
+      vi.mocked(generatorModule.checkGenerated).mockReturnValue(true);
+
+      expect(handleCli(paths.baseDir, paths.outputPath, options, logger)).toBe(0);
+      const handler = check ? generatorModule.checkGenerated : generatorModule.generate;
+      expect(handler).toHaveBeenCalledWith({
+        baseDir: path.resolve(paths.baseDir).replace(/\\/g, "/"),
+        outputPath: path.resolve(paths.outputPath).replace(/\\/g, "/"),
+        paramsFileName: null,
+        ...(paths.testManifestOutputPath
+          ? {
+              testManifestOutputPath: path
+                .resolve(paths.testManifestOutputPath)
+                .replace(/\\/g, "/"),
+            }
+          : {}),
+        ...(!check ? { preserveCache: false } : {}),
+        logger,
+      });
+      expect(logger.error).not.toHaveBeenCalled();
+    });
+  });
+
   it("should call checkGenerated with resolved paths when check option is true", () => {
     const options: CliOptions = { paramsFile: "params.json", check: true };
     vi.mocked(generatorModule.checkGenerated).mockReturnValue(true);
@@ -173,6 +206,31 @@ describe("handleCli", () => {
       const result = handleCli(baseDir, symlinkOutputPath, options, logger);
 
       expect(result).toBe(1);
+      expect(logger.error).toHaveBeenCalledWith(
+        "Error: outputPath must be inside the current working directory.",
+      );
+      expect(generatorModule.generate).not.toHaveBeenCalled();
+    } finally {
+      existsSpy.mockRestore();
+      realpathSpy.mockRestore();
+    }
+  });
+
+  it("rejects missing two-dot child output below a symlink pointing outside cwd", () => {
+    const cwd = path.resolve(process.cwd());
+    const linkPath = path.join(cwd, "..generated");
+    const outsideDir = path.resolve(cwd, "..", "outside-generated");
+    const existsSpy = vi
+      .spyOn(fs, "existsSync")
+      .mockImplementation((filePath) => [cwd, linkPath].includes(String(filePath)));
+    const realpathSpy = vi
+      .spyOn(fs.realpathSync, "native")
+      .mockImplementation((filePath) =>
+        String(filePath) === linkPath ? outsideDir : String(filePath),
+      );
+
+    try {
+      expect(handleCli(baseDir, path.join(linkPath, "nested", "rpc.ts"), {}, logger)).toBe(1);
       expect(logger.error).toHaveBeenCalledWith(
         "Error: outputPath must be inside the current working directory.",
       );

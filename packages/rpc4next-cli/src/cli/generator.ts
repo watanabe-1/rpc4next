@@ -13,7 +13,7 @@ import {
   generatedTargetKey,
   validateGeneratedTargets,
 } from "./core/generated-file-safety.js";
-import { relativeFromRoot } from "./core/path-utils.js";
+import { isPathWithin, relativeFromRoot } from "./core/path-utils.js";
 import { padMessage } from "./logger.js";
 import type { Logger } from "./types.js";
 
@@ -64,14 +64,6 @@ const isFileContentCurrent = (filePath: string, expectedContent: string): boolea
   return fs.existsSync(filePath) && fs.readFileSync(filePath, "utf8") === expectedContent;
 };
 
-const isWithinBaseDir = (targetPath: string, baseDir: string): boolean => {
-  const resolvedBaseDir = path.resolve(baseDir);
-  const resolvedTargetPath = path.resolve(targetPath);
-  const relativePath = path.relative(resolvedBaseDir, resolvedTargetPath);
-
-  return relativePath === "" || (!relativePath.startsWith("..") && !path.isAbsolute(relativePath));
-};
-
 const listGeneratedCandidateFiles = (baseDir: string, paramsFileName: string): string[] => {
   const files: string[] = [];
 
@@ -118,7 +110,7 @@ const cleanupStaleGeneratedParamsFiles = ({
       continue;
     }
 
-    if (!isWithinBaseDir(resolvedFilePath, baseDir)) {
+    if (!isPathWithin(resolvedFilePath, baseDir)) {
       continue;
     }
 
@@ -150,7 +142,7 @@ const findStaleGeneratedParamsFiles = ({
 
     if (
       protectedFilePaths.has(generatedTargetKey(resolvedFilePath)) ||
-      !isWithinBaseDir(resolvedFilePath, baseDir)
+      !isPathWithin(resolvedFilePath, baseDir)
     ) {
       return false;
     }
