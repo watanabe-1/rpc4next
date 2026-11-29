@@ -1,16 +1,16 @@
 import type { ContentType } from "../lib/content-type-types";
 import type { SuccessfulHttpStatusCode } from "../lib/http-status-code-types";
+import type { RpcResponseMetadata } from "../lib/response-types";
 import type { RpcErrorEnvelope } from "../server/error";
-import type { TypedBodyResponse, TypedNextResponse } from "../server/types";
 
 type SuccessfulResponse<TResponse> =
-  TResponse extends TypedNextResponse<unknown, infer TStatus, ContentType>
+  TResponse extends RpcResponseMetadata<unknown, infer TStatus, ContentType>
     ? TStatus extends SuccessfulHttpStatusCode
       ? TResponse
       : never
     : Extract<TResponse, { readonly ok: true }>;
 type ErrorResponse<TResponse> =
-  TResponse extends TypedNextResponse<unknown, infer TStatus, ContentType>
+  TResponse extends RpcResponseMetadata<unknown, infer TStatus, ContentType>
     ? TStatus extends SuccessfulHttpStatusCode
       ? never
       : TResponse
@@ -28,18 +28,19 @@ type TextContentType = `text/${string}` | XmlContentType | YamlContentType;
 type FormDataContentType = "multipart/form-data" | "application/x-www-form-urlencoded";
 type NoBodyStatus = 101 | 204 | 205 | 304;
 
-type ParsedPayload<TResponse> =
-  TResponse extends TypedBodyResponse<infer TData, infer TStatus, infer TContentType>
-    ? TStatus extends NoBodyStatus
-      ? undefined
-      : ParsedPayloadByContentType<TData, TContentType, unknown>
-    : TResponse extends TypedNextResponse<infer TData, infer TStatus, infer TContentType>
-      ? TStatus extends NoBodyStatus
-        ? undefined
-        : ParsedPayloadByContentType<TData, TContentType, TData>
-      : TResponse extends { json: () => Promise<infer TPayload> }
-        ? TPayload
-        : never;
+type ParsedPayload<TResponse> = TResponse extends RpcResponseMetadata<
+  infer TData,
+  infer TStatus,
+  infer TContentType
+> & {
+  json: () => Promise<infer TJson>;
+}
+  ? TStatus extends NoBodyStatus
+    ? undefined
+    : ParsedPayloadByContentType<TData, TContentType, TJson>
+  : TResponse extends { json: () => Promise<infer TPayload> }
+    ? TPayload
+    : never;
 
 type ParsedPayloadByContentType<
   TData,

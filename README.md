@@ -948,6 +948,10 @@ const initialValues: CreatePostFormValues = {
 };
 ```
 
+Client calls return `TypedRpcResponse` from `rpc4next/client`: the standard fetch
+`Response` API with typed payloads and status codes. Server-only APIs such as
+`response.cookies` are available on server `TypedNextResponse` objects only.
+
 Use `InferRpcResponseType` for success payloads. It accepts either a generated
 method or its response promise:
 

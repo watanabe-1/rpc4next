@@ -9,8 +9,8 @@ import { createNextRoute } from "../server/next-route";
 import { createRouteProcedure, procedure } from "../server/procedure";
 import type { ProcedureRouteContract } from "../server/procedure-types";
 import { createResponseHelpers } from "../server/route-context";
-import type { TypedNextResponse } from "../server/types";
 import type { SuccessfulJsonPayload } from "./inference";
+import type { TypedRpcResponse } from "./response-types";
 import { createRpcClient } from "./rpc-client";
 import type { DynamicPathProxyAsFunction, RpcEndpoint, RpcGeneratedPathStructure } from "./types";
 
@@ -341,8 +341,8 @@ describe("route handler response inference", () => {
     }
 
     type Expected =
-      | TypedNextResponse<{ ok: true }, 201, "application/json">
-      | TypedNextResponse<"missing", 404, "text/plain">;
+      | TypedRpcResponse<{ ok: true }, 201, "application/json">
+      | TypedRpcResponse<"missing", 404, "text/plain">;
     expectTypeOf<ClientResponse<typeof GET>>().toEqualTypeOf<Expected>();
     expectTypeOf<ClientResponse<typeof GET>>().toEqualTypeOf<ClientResponse<typeof asyncGET>>();
   });
@@ -356,7 +356,7 @@ describe("route handler response inference", () => {
     }
 
     expectTypeOf<ClientResponse<typeof GET>>().toEqualTypeOf<
-      TypedNextResponse<unknown, HttpStatusCode, ContentType>
+      TypedRpcResponse<unknown, HttpStatusCode, ContentType>
     >();
     expectTypeOf<ClientResponse<typeof GET>>().toEqualTypeOf<ClientResponse<typeof asyncGET>>();
   });
@@ -376,7 +376,7 @@ describe("route handler response inference", () => {
 
     type Result = ClientResponse<typeof GET>;
     expectTypeOf<Extract<Result, { status: 201 }>>().toEqualTypeOf<
-      TypedNextResponse<{ id: string }, 201, "application/json">
+      TypedRpcResponse<{ id: string }, 201, "application/json">
     >();
     expectTypeOf<
       Extract<Result, { status: 400 }> extends never ? false : true
@@ -410,19 +410,17 @@ describe("route handler response inference", () => {
     expectTypeOf<Result["status"]>().toEqualTypeOf<200 | 422 | 503>();
     expectTypeOf<Extract<Result, { status: 400 | 500 }>>().toBeNever();
     expectTypeOf<Extract<Result, { status: 200 }>>().toEqualTypeOf<
-      TypedNextResponse<{ ok: true }, 200, "application/json">
+      TypedRpcResponse<{ ok: true }, 200, "application/json">
     >();
     expectTypeOf<Extract<Result, { status: 422 }>>().toEqualTypeOf<
-      TypedNextResponse<
-        { error: { code: "BAD_REQUEST"; message: string } },
-        422,
-        "application/json"
-      >
+      TypedRpcResponse<{ error: { code: "BAD_REQUEST"; message: string } }, 422, "application/json">
     >();
     expectTypeOf<
       Awaited<ReturnType<Extract<Result, { status: 503 }>["json"]>>["error"]["code"]
     >().toEqualTypeOf<"INTERNAL_SERVER_ERROR">();
-    expectTypeOf<Result>().toEqualTypeOf<Awaited<ReturnType<typeof GET>>>();
+    expectTypeOf<Pick<Result, keyof Response>>().toEqualTypeOf<
+      Pick<Awaited<ReturnType<typeof GET>>, keyof Response>
+    >();
   });
 
   it("preserves input and shared validation hook response variants", () => {
@@ -442,12 +440,14 @@ describe("route handler response inference", () => {
 
     type Result = ClientResponse<typeof GET>;
     expectTypeOf<Extract<Result, { status: 409 }>>().toEqualTypeOf<
-      TypedNextResponse<"shared validation", 409, "text/plain">
+      TypedRpcResponse<"shared validation", 409, "text/plain">
     >();
     expectTypeOf<Extract<Result, { status: 422 }>>().toEqualTypeOf<
-      TypedNextResponse<{ invalid: true }, 422, "application/json">
+      TypedRpcResponse<{ invalid: true }, 422, "application/json">
     >();
-    expectTypeOf<Result>().toEqualTypeOf<Awaited<ReturnType<typeof GET>>>();
+    expectTypeOf<Pick<Result, keyof Response>>().toEqualTypeOf<
+      Pick<Awaited<ReturnType<typeof GET>>, keyof Response>
+    >();
   });
 
   it("keeps unknown response bodies when onError returns a raw Response", () => {

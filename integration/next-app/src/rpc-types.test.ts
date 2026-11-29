@@ -8,14 +8,10 @@ import {
   type InferRpcResponseType,
   type RpcClientCreationOptions,
   type SuccessfulResponsePayload,
+  type TypedRpcResponse,
 } from "rpc4next/client";
 import { createRpcTestClient, type RpcTestClientOptions } from "rpc4next/client/test";
-import type {
-  ContentType,
-  HttpStatusCode,
-  RpcErrorEnvelope,
-  TypedNextResponse,
-} from "rpc4next/server";
+import type { ContentType, HttpStatusCode, RpcErrorEnvelope } from "rpc4next/server";
 import { describe, expectTypeOf, it } from "vitest";
 
 import type { PathStructure } from "./generated/rpc";
@@ -62,14 +58,14 @@ type HasResponseVariant<
   TJson,
   TStatus extends HttpStatusCode,
   TContentType extends ContentType = "application/json",
-> = HasVariant<TResponse, TypedNextResponse<TJson, TStatus, TContentType>>;
+> = HasVariant<TResponse, TypedRpcResponse<TJson, TStatus, TContentType>>;
 type IncludePostsQuery = {
   includePosts?: "true" | "false" | undefined;
 };
 type IncludeDraftsQuery = {
   includeDrafts?: "true" | "false" | undefined;
 };
-type SharedProcedureOnErrorResponse = TypedNextResponse<
+type SharedProcedureOnErrorResponse = TypedRpcResponse<
   {
     error: {
       code: "INTERNAL_SERVER_ERROR";
@@ -80,7 +76,7 @@ type SharedProcedureOnErrorResponse = TypedNextResponse<
   500,
   "application/json"
 >;
-type SharedProcedureValidationErrorResponse = TypedNextResponse<unknown, 400, "application/json">;
+type SharedProcedureValidationErrorResponse = TypedRpcResponse<unknown, 400, "application/json">;
 
 describe("integration next-app generated RPC type coverage", () => {
   it("infers the generated client signatures for query, body, and headers", () => {
@@ -305,8 +301,10 @@ describe("integration next-app generated RPC type coverage", () => {
     }>();
 
     type GuardedOkResponse = InferRpcResponseType<GuardedGet, 200, "response">;
+    expectTypeOf<GuardedOkResponse>().toExtend<Response>();
+    expectTypeOf<Extract<"cookies", keyof GuardedOkResponse>>().toBeNever();
     expectTypeOf<GuardedOkResponse>().toExtend<
-      TypedNextResponse<
+      TypedRpcResponse<
         {
           ok: true;
           userId: string;
@@ -324,7 +322,7 @@ describe("integration next-app generated RPC type coverage", () => {
     >();
     type GuardedBadRequestResponse = InferRpcResponseType<GuardedGet, 400, "response">;
     expectTypeOf<GuardedBadRequestResponse>().toExtend<
-      TypedNextResponse<
+      TypedRpcResponse<
         {
           error: {
             code: "BAD_REQUEST";
@@ -338,7 +336,7 @@ describe("integration next-app generated RPC type coverage", () => {
     >();
     type GuardedInternalErrorResponse = InferRpcResponseType<GuardedGet, 500, "response">;
     expectTypeOf<GuardedInternalErrorResponse>().toExtend<
-      TypedNextResponse<
+      TypedRpcResponse<
         {
           error: {
             code: "INTERNAL_SERVER_ERROR";
@@ -573,8 +571,8 @@ describe("integration next-app generated RPC type coverage", () => {
   it("infers the generated response types for integration routes", async () => {
     const _nativeNextResponse = await client.api["next-native"].$get();
     type ExpectedNativeNextResponse =
-      | TypedNextResponse<unknown, HttpStatusCode, ContentType>
-      | TypedNextResponse<
+      | TypedRpcResponse<unknown, HttpStatusCode, ContentType>
+      | TypedRpcResponse<
           {
             ok: boolean;
             mode: string;
@@ -582,7 +580,7 @@ describe("integration next-app generated RPC type coverage", () => {
           HttpStatusCode,
           ContentType
         >
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             error: {
               code: string;
@@ -597,7 +595,7 @@ describe("integration next-app generated RPC type coverage", () => {
 
     const _explicitOutputResponse = await client.api["explicit-output"].$get();
     type ExpectedExplicitOutputResponse =
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             ok: true;
             source: "explicit-output";
@@ -605,7 +603,7 @@ describe("integration next-app generated RPC type coverage", () => {
           HttpStatusCode,
           ContentType
         >
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             error: {
               code: string;
@@ -620,7 +618,7 @@ describe("integration next-app generated RPC type coverage", () => {
 
     const _contractRouteResponse = await client.api["contract-route"].$get();
     type ExpectedContractRouteResponse =
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             ok: true;
             source: "contract-route";
@@ -654,7 +652,7 @@ describe("integration next-app generated RPC type coverage", () => {
         url: { query: { includePosts: "true" } },
       });
     type ExpectedProcedureContractResponse =
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             ok: true;
             userId: string;
@@ -665,7 +663,7 @@ describe("integration next-app generated RPC type coverage", () => {
           200,
           "application/json"
         >
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             error: {
               code: "BAD_REQUEST";
@@ -748,8 +746,8 @@ describe("integration next-app generated RPC type coverage", () => {
 
     const _nativeDynamicResponse = await client.api["next-native"]._itemId("native-item").$get();
     type ExpectedNativeDynamicResponse =
-      | TypedNextResponse<unknown, HttpStatusCode, ContentType>
-      | TypedNextResponse<
+      | TypedRpcResponse<unknown, HttpStatusCode, ContentType>
+      | TypedRpcResponse<
           {
             ok: boolean;
             itemId: string;
@@ -758,7 +756,7 @@ describe("integration next-app generated RPC type coverage", () => {
           HttpStatusCode,
           ContentType
         >
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             error: {
               code: string;
@@ -772,7 +770,7 @@ describe("integration next-app generated RPC type coverage", () => {
     expectTypeOf<typeof _nativeDynamicResponse>().toExtend<ExpectedNativeDynamicResponse>();
 
     const nativeResponseJson = await client.api["next-native-response"].$get();
-    const _nativeResponseJson: TypedNextResponse<unknown, HttpStatusCode, ContentType> =
+    const _nativeResponseJson: TypedRpcResponse<unknown, HttpStatusCode, ContentType> =
       nativeResponseJson;
 
     const usersResponse = await client.api.users._userId("demo-user").$get({
@@ -781,7 +779,7 @@ describe("integration next-app generated RPC type coverage", () => {
     type UsersResponse = typeof usersResponse;
     type UsersSuccessResponse = Extract<UsersResponse, { ok: true }>;
     expectTypeOf<typeof usersResponse>().toExtend<
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             ok: boolean;
             userId: string;
@@ -790,7 +788,7 @@ describe("integration next-app generated RPC type coverage", () => {
           200,
           "application/json"
         >
-      | TypedNextResponse<unknown, 400, "application/json">
+      | TypedRpcResponse<unknown, 400, "application/json">
       | SharedProcedureOnErrorResponse
     >();
     type _usersResponseKeepsValidationError = ExpectTrue<
@@ -810,7 +808,7 @@ describe("integration next-app generated RPC type coverage", () => {
     type PostsResponse = typeof postsResponse;
     type PostsSuccessResponse = Extract<PostsResponse, { ok: true }>;
     expectTypeOf<typeof postsResponse>().toExtend<
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             ok: boolean;
             title: string;
@@ -818,7 +816,7 @@ describe("integration next-app generated RPC type coverage", () => {
           201,
           "application/json"
         >
-      | TypedNextResponse<unknown, 400, "application/json">
+      | TypedRpcResponse<unknown, 400, "application/json">
       | SharedProcedureOnErrorResponse
     >();
     type _postsResponseKeepsValidationError = ExpectTrue<
@@ -841,7 +839,7 @@ describe("integration next-app generated RPC type coverage", () => {
     type RequestMetaResponse = typeof requestMetaResponse;
     type RequestMetaSuccessResponse = Extract<RequestMetaResponse, { ok: true }>;
     expectTypeOf<typeof requestMetaResponse>().toExtend<
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             header: string;
             session: string;
@@ -849,7 +847,7 @@ describe("integration next-app generated RPC type coverage", () => {
           200,
           "application/json"
         >
-      | TypedNextResponse<unknown, 400, "application/json">
+      | TypedRpcResponse<unknown, 400, "application/json">
       | SharedProcedureOnErrorResponse
     >();
     type _requestMetaResponseKeepsValidationError = ExpectTrue<
@@ -871,7 +869,7 @@ describe("integration next-app generated RPC type coverage", () => {
       },
     });
     type ExpectedProcedureSubmitResponse =
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             ok: true;
             title: string;
@@ -882,7 +880,7 @@ describe("integration next-app generated RPC type coverage", () => {
           201,
           "application/json"
         >
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             error: {
               code: "BAD_REQUEST";
@@ -927,7 +925,7 @@ describe("integration next-app generated RPC type coverage", () => {
         },
       });
     type ExpectedProcedureGuardedResponse =
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             ok: true;
             userId: string;
@@ -942,7 +940,7 @@ describe("integration next-app generated RPC type coverage", () => {
           200,
           "application/json"
         >
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             error: {
               code: "BAD_REQUEST";
@@ -953,7 +951,7 @@ describe("integration next-app generated RPC type coverage", () => {
           400,
           "application/json"
         >
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             error: {
               code: "INTERNAL_SERVER_ERROR";
@@ -964,7 +962,7 @@ describe("integration next-app generated RPC type coverage", () => {
           500,
           "application/json"
         >
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             error: {
               code: "UNAUTHORIZED";
@@ -975,7 +973,7 @@ describe("integration next-app generated RPC type coverage", () => {
           401,
           "application/json"
         >
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             error: {
               code: "FORBIDDEN";
@@ -986,7 +984,7 @@ describe("integration next-app generated RPC type coverage", () => {
           403,
           "application/json"
         >
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             error: {
               code: "FORBIDDEN";
@@ -997,7 +995,7 @@ describe("integration next-app generated RPC type coverage", () => {
           403,
           "application/json"
         >
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             error: {
               code: "PLAN_REQUIRED";
@@ -1084,7 +1082,7 @@ describe("integration next-app generated RPC type coverage", () => {
 
     const procedureInvalidOutputResponse = await client.api["procedure-invalid-output"].$get();
     type ExpectedProcedureInvalidOutputResponse =
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             ok: true;
             source: "procedure-invalid-output";
@@ -1093,7 +1091,7 @@ describe("integration next-app generated RPC type coverage", () => {
           200,
           "application/json"
         >
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             error: {
               code: "INTERNAL_SERVER_ERROR";
@@ -1130,7 +1128,7 @@ describe("integration next-app generated RPC type coverage", () => {
       body: { formData: new FormData() },
     });
     type ExpectedProcedureFormDataResponse =
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             ok: true;
             displayName: string;
@@ -1141,7 +1139,7 @@ describe("integration next-app generated RPC type coverage", () => {
           200,
           "application/json"
         >
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             error: {
               code: "BAD_REQUEST";
@@ -1176,7 +1174,7 @@ describe("integration next-app generated RPC type coverage", () => {
 
     const procedureFileDownloadResponse = await client.api["procedure-file-download"].$get();
     type ExpectedProcedureFileDownloadResponse =
-      | TypedNextResponse<string, 200, "text/csv">
+      | TypedRpcResponse<string, 200, "text/csv">
       | SharedProcedureValidationErrorResponse
       | SharedProcedureOnErrorResponse;
     expectTypeOf<
@@ -1189,7 +1187,7 @@ describe("integration next-app generated RPC type coverage", () => {
       url: { query: { page: "1" } },
     });
     type ExpectedProcedureValidationBranchResponse =
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             ok: true;
             source: "procedure-validation-branch";
@@ -1198,7 +1196,7 @@ describe("integration next-app generated RPC type coverage", () => {
           200,
           "application/json"
         >
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             error: {
               code: "BAD_REQUEST";
@@ -1209,7 +1207,7 @@ describe("integration next-app generated RPC type coverage", () => {
           400,
           "application/json"
         >
-      | TypedNextResponse<
+      | TypedRpcResponse<
           {
             ok: false;
             source: "procedure-validation-branch";

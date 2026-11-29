@@ -1,4 +1,5 @@
 export { createRpcClient } from "./rpc-client";
+export type { TypedRpcResponse } from "./response-types";
 export type {
   ErrorResponseCode,
   ErrorResponsePayload,
