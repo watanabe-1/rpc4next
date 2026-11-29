@@ -103,22 +103,58 @@ type JsonInferenceValue =
   | { [key: string]: JsonInferencePrimitive | undefined | symbol | object }
   | NonNullable<unknown>;
 
+// A required status excludes the runtime default; an omitted status always uses it.
+type RequiredResponseInit<TStatus extends HttpStatusCode, TContentType extends ContentType> =
+  | TStatus
+  | (TypedResponseInit<TStatus, TContentType> & { status: TStatus });
+
+type DefaultResponseInit<
+  TStatus extends HttpStatusCode,
+  TContentType extends ContentType,
+> = TypedResponseInit<TStatus, TContentType> & { status?: undefined };
+
 /** Typed `response.json(...)` helper exposed to procedure handlers. */
 export type JsonResponseHelper<TJson = unknown> = [unknown] extends [TJson]
   ? {
       <TData extends JsonInferenceValue, TStatus extends HttpStatusCode = 200>(
         data: TData,
-        init?: TStatus | TypedResponseInit<TStatus, "application/json">,
+        init: RequiredResponseInit<TStatus, "application/json">,
       ): TypedNextResponse<JsonParsed<TData>, TStatus, "application/json">;
       <TData, TStatus extends HttpStatusCode = 200>(
         data: TData,
-        init?: TStatus | TypedResponseInit<TStatus, "application/json">,
+        init: RequiredResponseInit<TStatus, "application/json">,
       ): TypedNextResponse<JsonParsed<TData>, TStatus, "application/json">;
+      <TData extends JsonInferenceValue, TStatus extends HttpStatusCode = 200>(
+        data: TData,
+        init?: DefaultResponseInit<TStatus, "application/json">,
+      ): TypedNextResponse<JsonParsed<TData>, 200, "application/json">;
+      <TData, TStatus extends HttpStatusCode = 200>(
+        data: TData,
+        init?: DefaultResponseInit<TStatus, "application/json">,
+      ): TypedNextResponse<JsonParsed<TData>, 200, "application/json">;
+      <TData extends JsonInferenceValue, TStatus extends HttpStatusCode = 200>(
+        data: TData,
+        init?: TStatus | TypedResponseInit<TStatus, "application/json">,
+      ): TypedNextResponse<JsonParsed<TData>, TStatus | 200, "application/json">;
+      <TData, TStatus extends HttpStatusCode = 200>(
+        data: TData,
+        init?: TStatus | TypedResponseInit<TStatus, "application/json">,
+      ): TypedNextResponse<JsonParsed<TData>, TStatus | 200, "application/json">;
     }
-  : <TStatus extends HttpStatusCode = 200>(
-      data: TJson,
-      init?: TStatus | TypedResponseInit<TStatus, "application/json">,
-    ) => TypedNextResponse<JsonParsed<TJson>, TStatus, "application/json">;
+  : {
+      <TStatus extends HttpStatusCode = 200>(
+        data: TJson,
+        init: RequiredResponseInit<TStatus, "application/json">,
+      ): TypedNextResponse<JsonParsed<TJson>, TStatus, "application/json">;
+      <TStatus extends HttpStatusCode = 200>(
+        data: TJson,
+        init?: DefaultResponseInit<TStatus, "application/json">,
+      ): TypedNextResponse<JsonParsed<TJson>, 200, "application/json">;
+      <TStatus extends HttpStatusCode = 200>(
+        data: TJson,
+        init?: TStatus | TypedResponseInit<TStatus, "application/json">,
+      ): TypedNextResponse<JsonParsed<TJson>, TStatus | 200, "application/json">;
+    };
 
 /** Response helpers that preserve payload, status, and content-type in generated client types. */
 export interface ResponseHelpers<
@@ -126,32 +162,70 @@ export interface ResponseHelpers<
   TErrorCatalog extends RpcErrorCatalog = DefaultRpcErrorCatalog,
 > {
   /** Creates a typed arbitrary body response. */
-  body: <
-    TData extends BodyInit | null,
-    TContentType extends ContentType,
-    TStatus extends HttpStatusCode = 200,
-  >(
-    data: TData,
-    init?: TStatus | TypedResponseInit<TStatus, TContentType>,
-  ) => TypedNextResponse<TData, TStatus, TContentType>;
+  body: {
+    <
+      TData extends BodyInit | null,
+      TContentType extends ContentType,
+      TStatus extends HttpStatusCode = 200,
+    >(
+      data: TData,
+      init: RequiredResponseInit<TStatus, TContentType>,
+    ): TypedNextResponse<TData, TStatus, TContentType>;
+    <
+      TData extends BodyInit | null,
+      TContentType extends ContentType,
+      TStatus extends HttpStatusCode = 200,
+    >(
+      data: TData,
+      init?: DefaultResponseInit<TStatus, TContentType>,
+    ): TypedNextResponse<TData, 200, TContentType>;
+    <
+      TData extends BodyInit | null,
+      TContentType extends ContentType,
+      TStatus extends HttpStatusCode = 200,
+    >(
+      data: TData,
+      init?: TStatus | TypedResponseInit<TStatus, TContentType>,
+    ): TypedNextResponse<TData, TStatus | 200, TContentType>;
+  };
 
   /** Creates a typed JSON response. */
   json: JsonResponseHelper<TJson>;
 
   /** Creates a typed plain-text response. */
-  text: <TData extends string, TStatus extends HttpStatusCode = 200>(
-    data: TData,
-    init?: TStatus | TypedResponseInit<TStatus, "text/plain">,
-  ) => TypedNextResponse<TData, TStatus, "text/plain">;
+  text: {
+    <TData extends string, TStatus extends HttpStatusCode = 200>(
+      data: TData,
+      init: RequiredResponseInit<TStatus, "text/plain">,
+    ): TypedNextResponse<TData, TStatus, "text/plain">;
+    <TData extends string, TStatus extends HttpStatusCode = 200>(
+      data: TData,
+      init?: DefaultResponseInit<TStatus, "text/plain">,
+    ): TypedNextResponse<TData, 200, "text/plain">;
+    <TData extends string, TStatus extends HttpStatusCode = 200>(
+      data: TData,
+      init?: TStatus | TypedResponseInit<TStatus, "text/plain">,
+    ): TypedNextResponse<TData, TStatus | 200, "text/plain">;
+  };
 
   /**
    * Passed through to NextResponse.redirect. Validate user-controlled values before passing
    * absolute URLs here; use relative URLs when redirecting inside the same app.
    */
-  redirect: <TStatus extends RedirectionHttpStatusCode = 307>(
-    url: string,
-    init?: TStatus | TypedResponseInit<TStatus, "">,
-  ) => TypedNextResponse<undefined, TStatus, "">;
+  redirect: {
+    <TStatus extends RedirectionHttpStatusCode = 307>(
+      url: string,
+      init: RequiredResponseInit<TStatus, "">,
+    ): TypedNextResponse<undefined, TStatus, "">;
+    <TStatus extends RedirectionHttpStatusCode = 307>(
+      url: string,
+      init?: DefaultResponseInit<TStatus, "">,
+    ): TypedNextResponse<undefined, 307, "">;
+    <TStatus extends RedirectionHttpStatusCode = 307>(
+      url: string,
+      init?: TStatus | TypedResponseInit<TStatus, "">,
+    ): TypedNextResponse<undefined, TStatus | 307, "">;
+  };
 
   /** Creates a typed rpc4next error envelope response from the configured error catalog. */
   error: <TCode extends RpcErrorCode<TErrorCatalog>, TDetails = unknown>(

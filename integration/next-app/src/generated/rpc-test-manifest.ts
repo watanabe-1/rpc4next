@@ -40,6 +40,11 @@ export const testRoutes = [
     load: () => import("../../app/api/next-native-response/route") as unknown as Promise<RpcTestRouteModule>,
   },
   {
+    pathname: "/api/optional-status",
+    methods: ["GET"],
+    load: () => import("../../app/api/optional-status/route") as unknown as Promise<RpcTestRouteModule>,
+  },
+  {
     pathname: "/api/posts",
     methods: ["POST"],
     load: () => import("../../app/api/posts/route") as unknown as Promise<RpcTestRouteModule>,

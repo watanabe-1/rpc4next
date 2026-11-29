@@ -122,7 +122,7 @@ export const createResponseHelpers = <
         },
       )) as ResponseHelpers<TJson>["json"],
 
-    text: <TData extends string, TStatus extends HttpStatusCode = 200>(
+    text: (<TData extends string, TStatus extends HttpStatusCode = 200>(
       data: TData,
       init?: TStatus | TypedResponseInit<TStatus, "text/plain">,
     ) => {
@@ -140,9 +140,9 @@ export const createResponseHelpers = <
           payload: data,
         },
       );
-    },
+    }) as ResponseHelpers<TJson>["text"],
 
-    redirect: <TStatus extends RedirectionHttpStatusCode = 307>(
+    redirect: (<TStatus extends RedirectionHttpStatusCode = 307>(
       url: string,
       init?: TStatus | TypedResponseInit<TStatus, "">,
     ) => {
@@ -154,7 +154,7 @@ export const createResponseHelpers = <
           kind: "redirect",
         },
       );
-    },
+    }) as ResponseHelpers<TJson>["redirect"],
 
     error: ((code, init) => {
       const payload = createRpcErrorEnvelopeFromCatalog(resolvedErrorCatalog, code, init);
