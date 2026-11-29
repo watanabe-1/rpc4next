@@ -120,9 +120,10 @@ export const httpMethod = (
       const innerInit = options?.init;
 
       const innerHeaders = normalizeHeaders(innerInit?.headers ?? innerInit?.headersInit);
-      const methodParamHeaders = normalizeHeaders(
-        methodParam?.requestHeaders?.headers as Record<string, string> | undefined,
-      );
+      const methodParamHeaderEntries = Object.entries(
+        (methodParam?.requestHeaders?.headers as Record<string, string | undefined>) ?? {},
+      ).filter((entry): entry is [string, string] => entry[1] !== undefined);
+      const methodParamHeaders = normalizeHeaders(Object.fromEntries(methodParamHeaderEntries));
 
       // Start from low precedence and overlay higher precedence
       const mergedHeaders: Record<string, string> = {
@@ -158,8 +159,11 @@ export const httpMethod = (
         }
 
         const cookieFromMap = Object.entries(methodParamCookies)
+          .filter(([, value]) => value !== undefined)
           .map(serializeCookiePair)
           .join("; ");
+
+        if (!cookieFromMap) return mergedHeaders;
 
         return {
           ...mergedHeaders,
