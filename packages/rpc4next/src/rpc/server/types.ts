@@ -209,8 +209,8 @@ export interface ResponseHelpers<
   };
 
   /**
-   * Passed through to NextResponse.redirect. Validate user-controlled values before passing
-   * absolute URLs here; use relative URLs when redirecting inside the same app.
+   * Requires an absolute URL, passed through to NextResponse.redirect. For same-app redirects, use
+   * new URL("/feed", request.url).toString(). Validate user-controlled redirect targets.
    */
   redirect: {
     <TStatus extends RedirectionHttpStatusCode = 307>(
