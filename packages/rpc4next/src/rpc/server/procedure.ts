@@ -122,8 +122,15 @@ type ExtractProcedureMiddlewareTerminalResult<TMiddleware> = TMiddleware extends
 
 type MergeProcedureDefinitionWithMiddleware<
   TDefinition extends ProcedureDefinition,
-  _TMiddleware,
-> = TDefinition;
+  TMiddleware,
+  TContext extends object,
+> = [ExtractProcedureMiddlewareTerminalResult<TMiddleware>] extends [never]
+  ? TDefinition
+  : Omit<TDefinition, "pageTerminalStates"> & {
+      readonly pageTerminalStates:
+        | (TDefinition extends { readonly pageTerminalStates: infer TStates } ? TStates : never)
+        | { result: ExtractProcedureMiddlewareTerminalResult<TMiddleware>; ctx: TContext };
+    };
 
 type ExtractBoundRouteParams<TDefinition extends ProcedureDefinition> =
   ExtractProcedureRouteBinding<TDefinition> extends ProcedureRouteBinding<string, infer TParams>
@@ -1353,7 +1360,7 @@ interface ProcedureBuilderMethods<
   >(
     middleware: TMiddleware,
   ): ProcedureBuilder<
-    MergeProcedureDefinitionWithMiddleware<TDefinition, TMiddleware>,
+    MergeProcedureDefinitionWithMiddleware<TDefinition, TMiddleware, TContext>,
     TContext & ExtractProcedureMiddlewareContextExtension<TMiddleware>,
     TDefaults,
     TErrorCatalog,
@@ -1806,7 +1813,7 @@ const createProcedureBuilder = <
   >(
     middleware: TMiddleware,
   ): ProcedureBuilder<
-    MergeProcedureDefinitionWithMiddleware<TDefinition, TMiddleware>,
+    MergeProcedureDefinitionWithMiddleware<TDefinition, TMiddleware, TContext>,
     TContext & ExtractProcedureMiddlewareContextExtension<TMiddleware>,
     TDefaults,
     TErrorCatalog,
@@ -1821,7 +1828,7 @@ const createProcedureBuilder = <
       resolvedErrorCatalog,
       true,
     ) as ProcedureBuilder<
-      MergeProcedureDefinitionWithMiddleware<TDefinition, TMiddleware>,
+      MergeProcedureDefinitionWithMiddleware<TDefinition, TMiddleware, TContext>,
       TContext & ExtractProcedureMiddlewareContextExtension<TMiddleware>,
       TDefaults,
       TErrorCatalog,

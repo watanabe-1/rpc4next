@@ -52,15 +52,54 @@ type NextPageDataRenderContext<TProcedure extends NextPageProcedureCarrier, TDat
       }
     : Record<never, never>;
 
+type PageResultBody<TResult> = unknown extends TResult
+  ? unknown
+  : TResult extends unknown
+    ? "body" extends keyof TResult
+      ? TResult["body"]
+      : undefined
+    : never;
+
+// Match isProcedureResult: an empty middleware object continues the pipeline.
+type PageTerminalResult<TResult> = unknown extends TResult
+  ? unknown
+  : TResult extends unknown
+    ? [Extract<keyof ProcedureResult, keyof TResult>] extends [never]
+      ? never
+      : TResult
+    : never;
+
+type PageTerminalStates<TProcedure extends NextPageProcedureCarrier> =
+  InferProcedureDefinition<TProcedure> extends {
+    readonly pageTerminalStates: infer TStates;
+  }
+    ? TStates
+    : { result: InferProcedureMiddlewareTerminalResult<TProcedure>; ctx: object };
+
+type PageTerminalRenderContext<
+  TProcedure extends NextPageProcedureCarrier,
+  TState,
+> = TState extends { result: infer TResult; ctx: infer TContext extends object }
+  ? [PageTerminalResult<TResult>] extends [never]
+    ? never
+    : NextPageDataRenderContext<
+        TProcedure,
+        InferProcedureDefinition<TProcedure> extends { output: { response?: infer TOutput } }
+          ? TOutput
+          : PageResultBody<PageTerminalResult<TResult>>
+      > & { ctx: TContext }
+  : never;
+
 /** Context passed to a procedure-backed page render callback. */
 export type NextPageRenderContext<
   TProcedure extends NextPageProcedureCarrier = HandledNextPageProcedureCarrier,
   TData = unknown,
   TContext extends object = object,
 > = NextPageValidatedRenderContext<InferProcedureValidationSchema<TProcedure>> &
-  NextPageDataRenderContext<TProcedure, TData> & {
-    ctx: TContext;
-  };
+  (
+    | (NextPageDataRenderContext<TProcedure, TData> & { ctx: TContext })
+    | PageTerminalRenderContext<TProcedure, PageTerminalStates<TProcedure>>
+  );
 
 /** Render callback accepted by a procedure `.page(...)` terminal. */
 export type NextPageRender<
