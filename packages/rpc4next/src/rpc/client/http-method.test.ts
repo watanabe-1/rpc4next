@@ -550,6 +550,77 @@ describe("httpMethod (integration test without excessive mocks)", () => {
     });
   });
 
+  it.each(["managed", "explicit"] as const)(
+    "omits undefined typed headers before merging in %s mode",
+    async (cookieMode) => {
+      let calledInit: CapturedInit | undefined;
+      const request = httpMethod("$get", ["http://example.com"], {}, [], {
+        cookieMode,
+        init: { headers: { "X-Default": "default", "X-Inner": "default" } },
+        fetch: async (_input, init) => {
+          calledInit = init as CapturedInit;
+
+          return new Response(null);
+        },
+      });
+      const headers = {
+        "x-default": undefined,
+        "X-Inner": undefined,
+        "X-Omitted": undefined,
+        "X-Empty": "",
+        "X-Literal": "undefined",
+        "X-Concrete": "value",
+      };
+
+      await request(
+        { requestHeaders: { headers, cookies: undefined } },
+        { init: { headers: { "x-inner": "inner" } } },
+      );
+
+      expect(calledInit?.headers).toEqual({
+        "x-default": "default",
+        "x-inner": "inner",
+        "x-empty": "",
+        "x-literal": "undefined",
+        "x-concrete": "value",
+      });
+      expect(Object.hasOwn(headers, "X-Omitted")).toBe(true);
+      expect(headers["X-Omitted"]).toBeUndefined();
+    },
+  );
+
+  it.each([undefined, "existing=1"])(
+    "omits undefined cookies while preserving existing Cookie %s",
+    async (existingCookie) => {
+      let calledInit: CapturedInit | undefined;
+      const request = httpMethod("$get", ["http://example.com"], {}, [], {
+        cookieMode: "explicit",
+        init: existingCookie ? { headers: { Cookie: existingCookie } } : {},
+        fetch: async (_input, init) => {
+          calledInit = init as CapturedInit;
+
+          return new Response(null);
+        },
+      });
+      const cookies = { omitted: undefined };
+
+      await request({ requestHeaders: { cookies, headers: undefined } });
+      expect(calledInit?.headers).toEqual(existingCookie ? { cookie: existingCookie } : undefined);
+
+      await request({
+        requestHeaders: {
+          cookies: { ...cookies, empty: "", literal: "undefined", concrete: "value" },
+          headers: undefined,
+        },
+      });
+      const serialized = "empty=; literal=undefined; concrete=value";
+      expect(calledInit?.headers).toEqual({
+        cookie: existingCookie ? `${existingCookie}; ${serialized}` : serialized,
+      });
+      expect(cookies).toEqual({ omitted: undefined });
+    },
+  );
+
   it("merges existing Cookie header with requestHeaders.cookies", async () => {
     const key = "$get";
     const paths = ["http://example.com", "api", "withCookies"];
