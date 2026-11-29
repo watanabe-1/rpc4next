@@ -67,17 +67,21 @@ export type TypedResponseInit<
  * @template TStatus - The HTTP status code type of the response.
  * @template TContentType - The content type of the response (e.g., "application/json" or
  *   "text/plain").
+ * @template TJson - The parsed JSON payload, distinct from pre-encoded wire data.
  */
 export interface TypedNextResponse<
   TData = unknown,
   TStatus extends HttpStatusCode = HttpStatusCode,
   TContentType extends ContentType = ContentType,
+  TJson = TData,
 > extends NextResponse {
   /**
-   * Returns the parsed response body as JSON, if the content type is "application/json". Otherwise,
-   * returns a `Promise<never>`.
+   * Returns the parsed response body as JSON for JSON content types. Otherwise, returns a
+   * `Promise<never>`.
    */
-  json: TContentType extends "application/json" ? () => Promise<TData> : () => Promise<never>;
+  json: TContentType extends "application/json" | `${string}+json`
+    ? () => Promise<TJson>
+    : () => Promise<never>;
 
   /**
    * Returns the response body as plain text, if the content type is "text/plain". If the expected
@@ -94,6 +98,21 @@ export interface TypedNextResponse<
 
   /** The HTTP status code of the response, typed based on the given `TStatus`. */
   readonly status: HttpStatus<TStatus>["status"];
+}
+
+declare const rawBodyDataSymbol: unique symbol;
+
+/** A pre-encoded body whose JSON representation is unknown, even after output validation. */
+export interface TypedBodyResponse<
+  TData = unknown,
+  TStatus extends HttpStatusCode = HttpStatusCode,
+  TContentType extends ContentType = ContentType,
+> extends TypedNextResponse<TData, TStatus, TContentType, unknown> {
+  readonly [rawBodyDataSymbol]: {
+    data: TData;
+    status: TStatus;
+    contentType: TContentType;
+  };
 }
 
 type JsonInferencePrimitive = string | number | boolean | null;
@@ -161,7 +180,7 @@ export interface ResponseHelpers<
   TJson = unknown,
   TErrorCatalog extends RpcErrorCatalog = DefaultRpcErrorCatalog,
 > {
-  /** Creates a typed arbitrary body response. */
+  /** Creates a typed wire body. Parsed JSON is unknown; use json() for typed JSON payloads. */
   body: {
     <
       TData extends BodyInit | null,
@@ -170,7 +189,7 @@ export interface ResponseHelpers<
     >(
       data: TData,
       init: RequiredResponseInit<TStatus, TContentType>,
-    ): TypedNextResponse<TData, TStatus, TContentType>;
+    ): TypedBodyResponse<TData, TStatus, TContentType>;
     <
       TData extends BodyInit | null,
       TContentType extends ContentType,
@@ -178,7 +197,7 @@ export interface ResponseHelpers<
     >(
       data: TData,
       init?: DefaultResponseInit<TStatus, TContentType>,
-    ): TypedNextResponse<TData, 200, TContentType>;
+    ): TypedBodyResponse<TData, 200, TContentType>;
     <
       TData extends BodyInit | null,
       TContentType extends ContentType,
@@ -186,7 +205,7 @@ export interface ResponseHelpers<
     >(
       data: TData,
       init?: TStatus | TypedResponseInit<TStatus, TContentType>,
-    ): TypedNextResponse<TData, TStatus | 200, TContentType>;
+    ): TypedBodyResponse<TData, TStatus | 200, TContentType>;
   };
 
   /** Creates a typed JSON response. */

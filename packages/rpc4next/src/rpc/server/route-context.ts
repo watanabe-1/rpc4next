@@ -13,6 +13,7 @@ import type {
   Query,
   ResponseHelpers,
   RouteContext,
+  TypedBodyResponse,
   TypedNextResponse,
   TypedResponseInit,
 } from "./types";
@@ -94,8 +95,8 @@ export const createResponseHelpers = <
       data: TData,
       init?: TStatus | TypedResponseInit<TStatus, TContentType>,
     ) =>
-      attachResponseHelperMetadata<TypedNextResponse<TData, TStatus, TContentType>, TData>(
-        new NextResponse<TData>(data, resolvedHeaders(init)) as TypedNextResponse<
+      attachResponseHelperMetadata<TypedBodyResponse<TData, TStatus, TContentType>, TData>(
+        new NextResponse<TData>(data, resolvedHeaders(init)) as TypedBodyResponse<
           TData,
           TStatus,
           TContentType

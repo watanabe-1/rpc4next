@@ -5,7 +5,7 @@ import type { ContentType } from "../lib/content-type-types";
 import { defineRpcErrors } from "./error";
 import { createResponseHelpers, createRouteContext } from "./route-context";
 import type { ValidationSchema } from "./route-types";
-import type { TypedNextResponse, TypedResponseInit } from "./types";
+import type { TypedBodyResponse, TypedNextResponse, TypedResponseInit } from "./types";
 
 const createRealNextRequest = (url: string): NextRequest => {
   return new NextRequest(url);
@@ -511,7 +511,7 @@ describe("createRouteContext type definitions", () => {
       },
     });
     type InferredBody = typeof _bodyResponse;
-    type ExpectedBody = TypedNextResponse<"raw-body", 201, "application/custom">;
+    type ExpectedBody = TypedBodyResponse<"raw-body", 201, "application/custom">;
     expectTypeOf<InferredBody>().toEqualTypeOf<ExpectedBody>();
 
     // redirect response
@@ -534,7 +534,7 @@ describe("createRouteContext type definitions", () => {
     expectTypeOf(_textResponse).toEqualTypeOf<TypedNextResponse<"text", 201, "text/plain">>();
 
     const _bodyResponse = context.body("body", 202 as const);
-    expectTypeOf(_bodyResponse).toEqualTypeOf<TypedNextResponse<"body", 202, ContentType>>();
+    expectTypeOf(_bodyResponse).toEqualTypeOf<TypedBodyResponse<"body", 202, ContentType>>();
 
     const _redirectResponse = context.redirect("http://localhost", 301 as const);
     expectTypeOf(_redirectResponse).toEqualTypeOf<TypedNextResponse<undefined, 301, "">>();
