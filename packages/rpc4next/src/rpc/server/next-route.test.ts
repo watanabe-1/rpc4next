@@ -772,6 +772,28 @@ describe("createNextRoute", () => {
     ).toThrow("Procedure output contracts must implement Standard Schema V1 when declared.");
   });
 
+  it.each(["https://example.com", "http://localhost:4321"])(
+    "resolves the documented redirect destination against the request URL at %s",
+    async (origin) => {
+      const { POST } = createRouteProcedure({ onError: defaultProcedureOnError })
+        .forRoute(staticRouteContract)
+        .handle(({ request, response }) =>
+          response.redirect(new URL("/feed", request.url).toString(), 307),
+        )
+        .post();
+
+      const response = await POST(
+        new NextRequest(`${origin}/api?from=redirect`, { method: "POST" }),
+        {
+          params: Promise.resolve({}),
+        },
+      );
+
+      expect(response.status).toBe(307);
+      expect(response.headers.get("location")).toBe(`${origin}/feed`);
+    },
+  );
+
   it("supports redirects from normalized procedure results", async () => {
     const route = createNextRoute(
       procedure.forRoute(staticRouteContract).handle(async () => ({

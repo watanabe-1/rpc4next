@@ -1145,9 +1145,14 @@ export const { GET } = appRouteProcedure
 
 export const { POST } = appRouteProcedure
   .forRoute(routeContract)
-  .handle(({ response }) => response.redirect("/feed", 307))
+  .handle(({ request, response }) =>
+    response.redirect(new URL("/feed", request.url).toString(), 307),
+  )
   .post();
 ```
+
+`response.redirect(...)` requires an absolute URL, matching `NextResponse.redirect`.
+For a same-app destination, resolve the path against `request.url` as shown above.
 
 `response.json({ ok: true })` preserves the top-level boolean literal as
 `true` in the inferred response type. String and number properties generally
