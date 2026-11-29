@@ -32,7 +32,10 @@ const createTestManifestOutputPath = (outputPath: string) => {
   return path.posix.join(parsed.dir, `${parsed.name}-test-manifest${extension}`);
 };
 
-const resolveTestManifestOutputPath = (outputPath: string, testManifestOutputPath?: string) => {
+export const resolveTestManifestOutputPath = (
+  outputPath: string,
+  testManifestOutputPath?: string,
+) => {
   return testManifestOutputPath ?? createTestManifestOutputPath(outputPath);
 };
 

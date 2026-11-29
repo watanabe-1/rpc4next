@@ -122,6 +122,18 @@ It does not overwrite existing files by default. Use `npx rpc4next init --dry-ru
 to preview the files, or `npx rpc4next init --force` to overwrite existing init
 files.
 
+Init detects the existing App Router directory before writing files. It uses
+`app` when present, otherwise `src/app`, and defaults to `app` if neither exists.
+For a `src/app` project, shared presets are created under `src/app/_rpc` and the
+generated configuration and RPC types use `src/app`; no root `app` is created.
+Existing configuration is preserved by default, and its generation settings
+(`outputPath`, `paramsFile`, and `testManifestOutputPath`) are used for initialization.
+A configured `baseDir` that conflicts with the detected directory causes init to
+fail before writing files, including with `--force` or `--dry-run`. Invalid
+configuration must also be corrected before initialization.
+An existing configuration must define `baseDir` and `outputPath`. Omitting
+`paramsFile` in an existing configuration keeps route contract generation disabled.
+
 ### 2. Define a Route
 
 `rpc4next` can scan plain Next.js App Router handlers as-is, but the recommended
