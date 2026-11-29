@@ -1,3 +1,4 @@
+import { findPagesDir } from "next/dist/lib/find-pages-dir.js";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -61,9 +62,15 @@ describe("handleInitCommand", () => {
 
   it("does not overwrite existing files by default", () => {
     const oldContent = "existing file\n";
+    const oldConfig = JSON.stringify({
+      baseDir: "app",
+      outputPath: "src/generated/rpc.ts",
+      paramsFile: "route-contract.ts",
+      custom: "preserved",
+    });
 
     writeTree(process.cwd(), {
-      "rpc4next.config.json": oldContent,
+      "rpc4next.config.json": oldConfig,
       src: {
         generated: {
           "rpc.ts": oldContent,
@@ -94,7 +101,9 @@ describe("handleInitCommand", () => {
       "app/_rpc/route-procedure.ts",
       "app/_rpc/page-procedure.ts",
     ]) {
-      expect(fs.readFileSync(file, "utf8")).toBe(oldContent);
+      expect(fs.readFileSync(file, "utf8")).toBe(
+        file === "rpc4next.config.json" ? oldConfig : oldContent,
+      );
       expect(logger.info).toHaveBeenCalledWith(`skipped ${file}`);
     }
   });
@@ -102,7 +111,8 @@ describe("handleInitCommand", () => {
   it("overwrites existing files with force", () => {
     const oldGenerated = `${ROUTE_CONTRACT_GENERATED_MARKER}\nold generated\n`;
     writeTree(process.cwd(), {
-      "rpc4next.config.json": "old config\n",
+      "rpc4next.config.json":
+        '{"baseDir":"app","outputPath":"src/generated/rpc.ts","paramsFile":"route-contract.ts"}',
       src: {
         generated: {
           "rpc.ts": oldGenerated,
@@ -139,4 +149,179 @@ describe("handleInitCommand", () => {
     expect(logger.info).toHaveBeenCalledWith("dry-run rpc4next.config.json");
     expect(logger.info).toHaveBeenCalledWith("dry-run src/generated/rpc.ts");
   });
+
+  it.each([{}, { force: true }])(
+    "preserves Next.js discovery of src/app with options %j",
+    (options) => {
+      writeTree(process.cwd(), {
+        src: {
+          app: {
+            "layout.tsx": "export default function Layout() { return null; }",
+            "page.tsx": "export default function Page() { return null; }",
+            api: { ping: { "route.ts": "export const GET = () => Response.json({ ok: true });" } },
+          },
+        },
+      });
+      const before = findPagesDir(process.cwd()).appDir;
+
+      expect(handleInitCommand(options, logger)).toBe(0);
+      expect(findPagesDir(process.cwd()).appDir).toBe(before);
+      expect(fs.existsSync("app")).toBe(false);
+      expect(JSON.parse(fs.readFileSync("rpc4next.config.json", "utf8")).baseDir).toBe("src/app");
+      expect(fs.existsSync("src/app/_rpc/errors.ts")).toBe(true);
+      const generated = fs.readFileSync("src/generated/rpc.ts", "utf8");
+      expect(generated).toContain('"api"');
+      expect(generated).toContain('"ping"');
+      expect(generated).toContain('from "../app/api/ping/route"');
+      expect(generated).toContain('from "../app/page"');
+      expect(fs.existsSync("src/app/api/ping/route-contract.ts")).toBe(true);
+      expect(handleInitCommand({}, logger)).toBe(0);
+      expect(fs.readFileSync("src/generated/rpc.ts", "utf8")).toBe(generated);
+      expect(fs.existsSync("app")).toBe(false);
+    },
+  );
+
+  it("previews src/app without creating directories", () => {
+    writeTree(process.cwd(), { src: { app: {} } });
+    expect(handleInitCommand({ dryRun: true }, logger)).toBe(0);
+    expect(fs.readdirSync(process.cwd())).toEqual(["src"]);
+    expect(fs.readdirSync("src")).toEqual(["app"]);
+    expect(fs.readdirSync("src/app")).toEqual([]);
+    expect(logger.info).toHaveBeenCalledWith("dry-run src/app/_rpc/errors.ts");
+    expect(logger.info).toHaveBeenCalledWith("dry-run src/generated/rpc.ts");
+  });
+
+  it.each(["app", "both"])("prefers root app when %s exists", (layout) => {
+    writeTree(process.cwd(), {
+      app: { "page.tsx": "export default function Page() { return null; }" },
+    });
+    if (layout === "both") {
+      writeTree(process.cwd(), {
+        src: { app: { "page.tsx": "export default function Page() { return null; }" } },
+      });
+    }
+    expect(handleInitCommand({}, logger)).toBe(0);
+    expect(JSON.parse(fs.readFileSync("rpc4next.config.json", "utf8")).baseDir).toBe("app");
+    expect(findPagesDir(process.cwd()).appDir).toBe(path.resolve("app"));
+    expect(fs.existsSync("app/_rpc/errors.ts")).toBe(true);
+    expect(fs.existsSync("src/app/_rpc")).toBe(false);
+  });
+
+  it.each([{}, { force: true }])("uses existing custom generation settings with %j", (options) => {
+    const config = JSON.stringify({
+      baseDir: "./src/app",
+      outputPath: "types/api.ts",
+      paramsFile: "rpc-contract.ts",
+      testManifestOutputPath: "tests/rpc-manifest.ts",
+    });
+    writeTree(process.cwd(), {
+      "rpc4next.config.json": config,
+      src: { app: { api: { "route.ts": "export const GET = () => new Response();" } } },
+    });
+    expect(handleInitCommand(options, logger)).toBe(0);
+    expect(fs.existsSync("app")).toBe(false);
+    expect(fs.existsSync("src/generated/rpc.ts")).toBe(false);
+    expect(fs.readFileSync("types/api.ts", "utf8")).toContain('"api"');
+    expect(fs.existsSync("src/app/api/rpc-contract.ts")).toBe(true);
+    expect(fs.existsSync("src/app/api/route-contract.ts")).toBe(false);
+    expect(fs.existsSync("tests/rpc-manifest.ts")).toBe(true);
+    expect(fs.readFileSync("src/lib/rpc-client.ts", "utf8")).toContain('from "../../types/api"');
+    expect(JSON.parse(fs.readFileSync("rpc4next.config.json", "utf8"))).toEqual({
+      ...JSON.parse(config),
+      baseDir: options.force ? "src/app" : "./src/app",
+    });
+    expect(handleInitCommand(options, logger)).toBe(0);
+    expect(fs.existsSync("app")).toBe(false);
+  });
+
+  it("preserves omission of paramsFile in existing config", () => {
+    const config = '{"baseDir":"src/app","outputPath":"types/api.ts"}';
+    writeTree(process.cwd(), {
+      "rpc4next.config.json": config,
+      src: { app: { api: { "route.ts": "export const GET = () => new Response();" } } },
+    });
+    expect(handleInitCommand({}, logger)).toBe(0);
+    expect(fs.readFileSync("rpc4next.config.json", "utf8")).toBe(config);
+    expect(fs.existsSync("src/app/api/route-contract.ts")).toBe(false);
+    expect(fs.readFileSync("types/api.ts", "utf8")).toContain('"api"');
+  });
+
+  it.each([{}, { force: true }, { dryRun: true }])(
+    "rejects config/layout conflicts before writing with %j",
+    (options) => {
+      const config = '{"baseDir":"app"}';
+      writeTree(process.cwd(), {
+        "rpc4next.config.json": config,
+        src: { app: { "page.tsx": "export default function Page() { return null; }" } },
+      });
+      expect(handleInitCommand(options, logger)).toBe(1);
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining("conflicts with App Router directory src/app"),
+      );
+      expect(fs.readFileSync("rpc4next.config.json", "utf8")).toBe(config);
+      expect(fs.existsSync("app")).toBe(false);
+      expect(fs.existsSync("src/app/_rpc")).toBe(false);
+      expect(fs.existsSync("src/lib")).toBe(false);
+    },
+  );
+
+  it.each([
+    "invalid json",
+    '{"baseDir":42}',
+    "{}",
+    '{"baseDir":"src/app","outputPath":"types/api.ts","paramsFile":"../route.ts"}',
+    '{"baseDir":"src/app","outputPath":"types/api.ts","paramsFile":"page.tsx"}',
+    '{"baseDir":"src/app","outputPath":"../outside.ts"}',
+    '{"baseDir":"src/app","outputPath":"app/types.ts"}',
+    '{"baseDir":"src/app","outputPath":"types/api.ts","testManifestOutputPath":"app/rpc-manifest.ts"}',
+    '{"baseDir":"src/app","outputPath":"src/lib/rpc-client.ts"}',
+    '{"baseDir":"src/app","outputPath":"types/api.ts","testManifestOutputPath":"types/api.ts"}',
+  ])("rejects invalid config before writing: %s", (config) => {
+    writeTree(process.cwd(), { "rpc4next.config.json": config, src: { app: {} } });
+    expect(handleInitCommand({ force: true }, logger)).toBe(1);
+    expect(fs.readFileSync("rpc4next.config.json", "utf8")).toBe(config);
+    expect(fs.readdirSync("src")).toEqual(["app"]);
+    expect(fs.readdirSync("src/app")).toEqual([]);
+    expect(fs.existsSync("app")).toBe(false);
+  });
+
+  describe.each([{}, { force: true }, { dryRun: true }])(
+    "generation target preflight %j",
+    (options) => {
+      it.each([
+        { outputPath: "src/app/api/rpc-contract.ts", paramsFile: "rpc-contract.ts" },
+        {
+          outputPath: "types/api.ts",
+          paramsFile: "rpc-contract.ts",
+          testManifestOutputPath: "src/app/api/rpc-contract.ts",
+        },
+        { outputPath: "src" },
+        { outputPath: "blocked/rpc.ts" },
+        { outputPath: "src/lib" },
+        { outputPath: "types/api.ts", testManifestOutputPath: "types/api.ts/nested.ts" },
+      ])("rejects invalid targets without any writes: %j", (settings) => {
+        writeTree(process.cwd(), {
+          "rpc4next.config.json": JSON.stringify({ baseDir: "src/app", ...settings }),
+          blocked: "existing file\n",
+          src: { app: { api: { "route.ts": "export const GET = () => new Response();" } } },
+        });
+        const snapshot = () =>
+          Object.fromEntries(
+            fs
+              .readdirSync(process.cwd(), { recursive: true })
+              .map((entry) => [
+                entry,
+                fs.statSync(entry).isFile() ? fs.readFileSync(entry, "utf8") : null,
+              ]),
+          );
+        const before = snapshot();
+
+        expect(handleInitCommand(options, logger)).toBe(1);
+        expect(logger.error).toHaveBeenCalledWith(
+          expect.stringMatching(/collision|must be a file|not a directory/),
+        );
+        expect(snapshot()).toEqual(before);
+      });
+    },
+  );
 });

@@ -1,13 +1,22 @@
-export const INIT_CONFIG = `${JSON.stringify(
-  {
-    baseDir: "app",
-    outputPath: "src/generated/rpc.ts",
-    paramsFile: "route-contract.ts",
-  },
-  null,
-  2,
-)}
-`;
+import type { CliConfig } from "../config.js";
+import { createRelativeImportPath } from "../core/path-utils.js";
+
+export const INIT_GENERATED_RPC_PATH = "src/generated/rpc.ts";
+export const INIT_BASE_DIR = "app";
+export const INIT_PARAMS_FILE = "route-contract.ts";
+
+export type InitConfig = Required<Pick<CliConfig, "baseDir" | "outputPath">> &
+  Pick<CliConfig, "paramsFile" | "testManifestOutputPath">;
+
+const DEFAULT_INIT_CONFIG: InitConfig = {
+  baseDir: INIT_BASE_DIR,
+  outputPath: INIT_GENERATED_RPC_PATH,
+  paramsFile: INIT_PARAMS_FILE,
+};
+
+const createInitConfig = (config: InitConfig) => `${JSON.stringify(config, null, 2)}\n`;
+
+export const INIT_CONFIG = createInitConfig(DEFAULT_INIT_CONFIG);
 
 export const RPC_CLIENT = `import { createRpcClient } from "rpc4next/client";
 import type { PathStructure } from "../generated/rpc";
@@ -64,29 +73,31 @@ export const appPageProcedure = createPageProcedure({
 });
 `;
 
-export const INIT_TEMPLATE_FILES = [
-  {
-    path: "rpc4next.config.json",
-    content: INIT_CONFIG,
-  },
-  {
-    path: "src/lib/rpc-client.ts",
-    content: RPC_CLIENT,
-  },
-  {
-    path: "app/_rpc/errors.ts",
-    content: RPC_ERRORS,
-  },
-  {
-    path: "app/_rpc/route-procedure.ts",
-    content: ROUTE_PROCEDURE,
-  },
-  {
-    path: "app/_rpc/page-procedure.ts",
-    content: PAGE_PROCEDURE,
-  },
-] as const;
+export const createInitTemplateFiles = (config: InitConfig = DEFAULT_INIT_CONFIG) =>
+  [
+    {
+      path: "rpc4next.config.json",
+      content: createInitConfig(config),
+    },
+    {
+      path: "src/lib/rpc-client.ts",
+      content: RPC_CLIENT.replace(
+        '"../generated/rpc"',
+        JSON.stringify(createRelativeImportPath("src/lib/rpc-client.ts", config.outputPath)),
+      ),
+    },
+    {
+      path: `${config.baseDir}/_rpc/errors.ts`,
+      content: RPC_ERRORS,
+    },
+    {
+      path: `${config.baseDir}/_rpc/route-procedure.ts`,
+      content: ROUTE_PROCEDURE,
+    },
+    {
+      path: `${config.baseDir}/_rpc/page-procedure.ts`,
+      content: PAGE_PROCEDURE,
+    },
+  ] as const;
 
-export const INIT_GENERATED_RPC_PATH = "src/generated/rpc.ts";
-export const INIT_BASE_DIR = "app";
-export const INIT_PARAMS_FILE = "route-contract.ts";
+export const INIT_TEMPLATE_FILES = createInitTemplateFiles();

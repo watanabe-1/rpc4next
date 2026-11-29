@@ -66,7 +66,7 @@ const handleCheckSafely = (
   }
 };
 
-const isValidParamsFileName = (paramsFileName: string): boolean => {
+export const isValidParamsFileName = (paramsFileName: string): boolean => {
   return (
     paramsFileName !== "." &&
     paramsFileName !== ".." &&
@@ -77,7 +77,7 @@ const isValidParamsFileName = (paramsFileName: string): boolean => {
   );
 };
 
-const isWithinCwd = (resolvedPath: string): boolean => {
+export const isWithinCwd = (resolvedPath: string): boolean => {
   const cwd = getRealPathForContainment(path.resolve(process.cwd()));
   const targetPath = getRealPathForContainment(resolvedPath);
   const relativePath = path.relative(cwd, targetPath);
@@ -85,7 +85,7 @@ const isWithinCwd = (resolvedPath: string): boolean => {
   return relativePath === "" || (!relativePath.startsWith("..") && !path.isAbsolute(relativePath));
 };
 
-const getRealPathForContainment = (resolvedPath: string): string => {
+export const getRealPathForContainment = (resolvedPath: string): string => {
   if (fs.existsSync(resolvedPath)) {
     return fs.realpathSync.native(resolvedPath);
   }
@@ -113,7 +113,7 @@ const normalizePathForComparison = (filePath: string): string => {
   return process.platform === "win32" ? normalizedPath.toLowerCase() : normalizedPath;
 };
 
-const isSameFilePath = (leftPath: string, rightPath: string): boolean => {
+export const isSameFilePath = (leftPath: string, rightPath: string): boolean => {
   return (
     normalizePathForComparison(getRealPathForContainment(leftPath)) ===
     normalizePathForComparison(getRealPathForContainment(rightPath))
