@@ -1,8 +1,10 @@
 import path from "node:path";
 import { createRpcClient } from "rpc4next/client";
 import type { RpcEndpoint, RpcGeneratedPathStructure } from "rpc4next/client/generated";
+import { createRpcHelper } from "rpc4next/client/helper";
 import { procedure } from "rpc4next/server";
 import { afterEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import {
   scanAppDirCache,
@@ -31,6 +33,38 @@ describe("scanned static route keys and generated URLs", () => {
     scanAppDirCache.clear();
     visitedDirsCache.clear();
   });
+
+  it.each([
+    ["a%2F", "a/", "a%2F", "/a"],
+    ["%2Fa", "/a", "%2Fa", "/a"],
+    ["%2F", "/", "%2F", "/"],
+    ["%2Fa%2F", "/a/", "%2Fa%2F", "/a"],
+  ])(
+    "round-trips the scanned slash boundary directory %s",
+    async (directory, key, encoded, shorter) => {
+      tmpDir = makeTempDir();
+      writeTree(tmpDir, {
+        app: { [directory]: { "page.tsx": "export default function Page() {}" } },
+      });
+      const scan = scanAppDir(path.join(tmpDir, "rpc.ts"), path.join(tmpDir, "app"));
+      const keys = [...scan.pathNode.children.keys()];
+      expect(keys).toEqual([key]);
+      expect(scan.paramsTypes[0].pathname).toBe(`/${encoded}`);
+
+      type Routes = RpcGeneratedPathStructure<Record<string, RpcEndpoint>>;
+      const client = createRpcClient<Routes>("https://example.com");
+      const helper = createRpcHelper<Routes>();
+      const url = client[keys[0]].$url();
+      const schemas = { params: z.object({}), query: z.object({}) };
+      expect(url.relativePath).toBe(`/${encoded}`);
+      expect(await helper[keys[0]].$match(url.path, schemas)).toEqual({
+        params: {},
+        query: {},
+        hash: undefined,
+      });
+      expect(await helper[keys[0]].$match(shorter, schemas)).toBeNull();
+    },
+  );
 
   it.each([
     ["then", "%74hen", "then", "then"],

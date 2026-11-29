@@ -32,6 +32,35 @@ const schemas = {
 };
 
 describe("public URL and matching helpers", () => {
+  it.each([
+    ["a/", "a%2F"],
+    ["/a", "%2Fa"],
+    ["/", "%2F"],
+    ["/a/", "%2Fa%2F"],
+    ["a/b", "a%2Fb"],
+    ["a%2F", "a%2F"],
+  ] as const)("round-trips static key %s at different depths", async (key, encoded) => {
+    type StaticRoutes = Record<typeof key, RpcEndpoint & { child: RpcEndpoint }>;
+    type Routes = RpcGeneratedPathStructure<StaticRoutes & { nested: StaticRoutes }>;
+    const client = createRpcClient<Routes>("https://example.com");
+    const matcher = createRpcHelper<Routes>();
+    const shorter = key === "/" ? "" : "a";
+
+    for (const [route, matchRoute, expected, incorrect] of [
+      [client[key], matcher[key], `/${encoded}`, `/${shorter}`],
+      [client.nested[key], matcher.nested[key], `/nested/${encoded}`, `/nested/${shorter}`],
+      [client[key].child, matcher[key].child, `/${encoded}/child`, `/${shorter}/child`],
+    ] as const) {
+      const url = route.$url({ hash: "section" });
+      expect(url.relativePath).toBe(`${expected}#section`);
+      const result = { params: {}, query: {}, hash: "section" };
+      expect(await matchRoute.$match(url.path, schemas.static)).toEqual(result);
+      expect(await matchRoute.$match(url.relativePath, schemas.static)).toEqual(result);
+      expect(await matchRoute.$match(`${expected}/#section`, schemas.static)).toEqual(result);
+      expect(await matchRoute.$match(incorrect.replace(/\/+/g, "/"), schemas.static)).toBeNull();
+    }
+  });
+
   it("round-trips a dynamic parameter with a leading underscore", async () => {
     const url = rpc.日本語.users.__id("a/b 日本語").$url({ hash: "見出し" });
     const match = await helper.日本語.users.__id.$match(url.path, schemas.users);
