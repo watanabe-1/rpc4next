@@ -9,6 +9,7 @@ import type {
   SuccessfulHttpStatusCode,
 } from "../lib/http-status-code-types";
 import type { JsonParsed } from "../lib/json-types";
+import type { RpcResponseMetadata } from "../lib/response-types";
 import type {
   DefaultRpcErrorCatalog,
   RpcErrorCatalog,
@@ -74,7 +75,8 @@ export interface TypedNextResponse<
   TStatus extends HttpStatusCode = HttpStatusCode,
   TContentType extends ContentType = ContentType,
   TJson = TData,
-> extends NextResponse {
+>
+  extends NextResponse, RpcResponseMetadata<TData, TStatus, TContentType> {
   /**
    * Returns the parsed response body as JSON for JSON content types. Otherwise, returns a
    * `Promise<never>`.

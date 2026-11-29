@@ -14,6 +14,7 @@ import type { ProcedureRouteContract } from "../server/generated";
 import { createNextRoute } from "../server/next-route";
 import { defaultProcedureOnError } from "../server/on-error";
 import type { ParamsKey, QueryKey, RpcEndpoint, RpcGeneratedPathStructure } from "./generated";
+import type { TypedRpcResponse } from "./response-types";
 import { createRpcClient } from "./rpc-client";
 import { createRpcTestClient, type RpcTestRouteModule } from "./test";
 
@@ -1019,7 +1020,7 @@ describe("createRpcClient", () => {
 
       const _defaultResponse = await client.api.hoge._bar("value").$get();
 
-      type ExpectedDefaultResponse = TypedNextResponse<
+      type ExpectedDefaultResponse = TypedRpcResponse<
         { default: string },
         HttpStatusCode,
         ContentType

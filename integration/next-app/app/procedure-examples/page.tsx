@@ -1,10 +1,5 @@
-import { createRpcClient } from "rpc4next/client";
-import type {
-  ContentType,
-  HttpStatusCode,
-  RouteValidationErrorContext,
-  TypedNextResponse,
-} from "rpc4next/server";
+import { createRpcClient, type TypedRpcResponse } from "rpc4next/client";
+import type { ContentType, HttpStatusCode, RouteValidationErrorContext } from "rpc4next/server";
 
 import type { PathStructure } from "@/generated/rpc";
 import type { rpcClient } from "@/lib/rpc-client";
@@ -12,7 +7,7 @@ import { serverRpcOrigin } from "@/lib/server-rpc-origin";
 
 export const dynamic = "force-dynamic";
 
-type SharedProcedureOnErrorResponse = TypedNextResponse<
+type SharedProcedureOnErrorResponse = TypedRpcResponse<
   {
     error: {
       code: "INTERNAL_SERVER_ERROR";
@@ -23,7 +18,7 @@ type SharedProcedureOnErrorResponse = TypedNextResponse<
   500,
   "application/json"
 >;
-type SharedProcedureValidationErrorResponse = TypedNextResponse<
+type SharedProcedureValidationErrorResponse = TypedRpcResponse<
   {
     error: {
       code: "BAD_REQUEST";
@@ -50,7 +45,7 @@ type ProcedureContractGet = ReturnType<
 >["$get"];
 type ProcedureContractResponse = Awaited<ReturnType<ProcedureContractGet>>;
 type ExpectedProcedureContractResponse =
-  | TypedNextResponse<
+  | TypedRpcResponse<
       {
         ok: true;
         userId: string;
@@ -61,7 +56,7 @@ type ExpectedProcedureContractResponse =
       200,
       "application/json"
     >
-  | TypedNextResponse<
+  | TypedRpcResponse<
       {
         error: {
           code: "BAD_REQUEST";
@@ -81,7 +76,7 @@ const _procedureContractFromExpected: ProcedureContractResponse =
 type ProcedureSubmitPost = (typeof rpcClient.api)["procedure-submit"]["$post"];
 type ProcedureSubmitResponse = Awaited<ReturnType<ProcedureSubmitPost>>;
 type ExpectedProcedureSubmitResponse =
-  | TypedNextResponse<
+  | TypedRpcResponse<
       {
         ok: true;
         title: string;
@@ -92,7 +87,7 @@ type ExpectedProcedureSubmitResponse =
       201,
       "application/json"
     >
-  | TypedNextResponse<
+  | TypedRpcResponse<
       {
         error: {
           code: "BAD_REQUEST";
@@ -112,7 +107,7 @@ type ProcedureGuardedGet = ReturnType<
 >["$get"];
 type ProcedureGuardedResponse = Awaited<ReturnType<ProcedureGuardedGet>>;
 type ExpectedProcedureGuardedResponse =
-  | TypedNextResponse<
+  | TypedRpcResponse<
       {
         ok: true;
         userId: string;
@@ -127,7 +122,7 @@ type ExpectedProcedureGuardedResponse =
       200,
       "application/json"
     >
-  | TypedNextResponse<
+  | TypedRpcResponse<
       {
         error: {
           code: "BAD_REQUEST";
@@ -138,7 +133,7 @@ type ExpectedProcedureGuardedResponse =
       400,
       "application/json"
     >
-  | TypedNextResponse<
+  | TypedRpcResponse<
       {
         error: {
           code: "INTERNAL_SERVER_ERROR";
@@ -149,7 +144,7 @@ type ExpectedProcedureGuardedResponse =
       500,
       "application/json"
     >
-  | TypedNextResponse<
+  | TypedRpcResponse<
       {
         error: {
           code: "UNAUTHORIZED";
@@ -160,7 +155,7 @@ type ExpectedProcedureGuardedResponse =
       401,
       "application/json"
     >
-  | TypedNextResponse<
+  | TypedRpcResponse<
       {
         error: {
           code: "FORBIDDEN";
@@ -171,7 +166,7 @@ type ExpectedProcedureGuardedResponse =
       403,
       "application/json"
     >
-  | TypedNextResponse<
+  | TypedRpcResponse<
       {
         error: {
           code: "FORBIDDEN";
@@ -182,7 +177,7 @@ type ExpectedProcedureGuardedResponse =
       403,
       "application/json"
     >
-  | TypedNextResponse<
+  | TypedRpcResponse<
       {
         error: {
           code: "PLAN_REQUIRED";
@@ -201,7 +196,7 @@ const _procedureGuardedFromExpected: ProcedureGuardedResponse =
 type ProcedureValidationBranchGet = (typeof rpcClient.api)["procedure-validation-branch"]["$get"];
 type ProcedureValidationBranchResponse = Awaited<ReturnType<ProcedureValidationBranchGet>>;
 type ExpectedProcedureValidationBranchResponse =
-  | TypedNextResponse<
+  | TypedRpcResponse<
       {
         ok: true;
         source: "procedure-validation-branch";
@@ -210,7 +205,7 @@ type ExpectedProcedureValidationBranchResponse =
       200,
       "application/json"
     >
-  | TypedNextResponse<
+  | TypedRpcResponse<
       {
         error: {
           code: "BAD_REQUEST";
@@ -221,7 +216,7 @@ type ExpectedProcedureValidationBranchResponse =
       400,
       "application/json"
     >
-  | TypedNextResponse<
+  | TypedRpcResponse<
       {
         ok: false;
         source: "procedure-validation-branch";
@@ -238,14 +233,14 @@ const _procedureValidationBranchFromActual: ExpectedProcedureValidationBranchRes
 
 type NativeResponseGet = (typeof rpcClient.api)["next-native-response"]["$get"];
 type NativeResponse = Awaited<ReturnType<NativeResponseGet>>;
-type ExpectedNativeResponse = TypedNextResponse<unknown, HttpStatusCode, ContentType>;
+type ExpectedNativeResponse = TypedRpcResponse<unknown, HttpStatusCode, ContentType>;
 const _nativeResponseFromActual: ExpectedNativeResponse = {} as NativeResponse;
 const _nativeResponseFromExpected: NativeResponse = {} as ExpectedNativeResponse;
 
 type RedirectGet = (typeof rpcClient.api)["redirect-me"]["$get"];
 type RedirectResponse = Awaited<ReturnType<RedirectGet>>;
 type ExpectedRedirectResponse =
-  | TypedNextResponse<never, HttpStatusCode, ContentType>
+  | TypedRpcResponse<undefined, 307, "">
   | SharedProcedureValidationErrorResponse
   | SharedProcedureOnErrorResponse;
 const _redirectFromActual: ExpectedRedirectResponse = {} as RedirectResponse;
@@ -346,21 +341,21 @@ export default async function ProcedureExamplesPage() {
   ._userId("demo-user")
   .$get({ url: { query: { includePosts: "true" } } });`,
       inferredType: `type Response =
-  | TypedNextResponse<{
+  | TypedRpcResponse<{
       ok: true;
       userId: string;
       includePosts: boolean;
       source: "procedure-contract";
       requestId: string;
     }, 200, "application/json">
-  | TypedNextResponse<{
+  | TypedRpcResponse<{
       error: {
         code: "BAD_REQUEST";
         message: string;
         details?: unknown;
       };
     }, 400, "application/json">
-  | TypedNextResponse<InternalServerErrorBody, 500, "application/json">;`,
+  | TypedRpcResponse<InternalServerErrorBody, 500, "application/json">;`,
       whyItLooksLikeThat:
         "params/query/output are all declared on one procedure, so the client gets a tight success shape plus validation and shared default error branches.",
       runtime: await readResponsePreview(procedureContractResponse),
@@ -376,21 +371,21 @@ export default async function ProcedureExamplesPage() {
   },
 });`,
       inferredType: `type Response =
-  | TypedNextResponse<{
+  | TypedRpcResponse<{
       ok: true;
       title: string;
       header: string;
       session: string;
       source: "procedure-submit";
     }, 201, "application/json">
-  | TypedNextResponse<{
+  | TypedRpcResponse<{
       error: {
         code: "BAD_REQUEST";
         message: string;
         details?: unknown;
       };
     }, 400, "application/json">
-  | TypedNextResponse<InternalServerErrorBody, 500, "application/json">;`,
+  | TypedRpcResponse<InternalServerErrorBody, 500, "application/json">;`,
       whyItLooksLikeThat:
         "json/header/cookie contracts become required client inputs, and the declared output keeps the success branch precise at status 201 while the shared default error branch remains visible.",
       runtime: await readResponsePreview(procedureSubmitResponse),
@@ -405,12 +400,12 @@ export default async function ProcedureExamplesPage() {
     requestHeaders: { headers: { "x-demo-role": "editor" } },
   });`,
       inferredType: `type Response =
-  | TypedNextResponse<SuccessBody, 200, "application/json">
-  | TypedNextResponse<BadRequestBody, 400, "application/json">
-  | TypedNextResponse<InternalServerErrorBody, 500, "application/json">
-  | TypedNextResponse<UnauthorizedBody, 401, "application/json">
-  | TypedNextResponse<ForbiddenSuspendedBody, 403, "application/json">
-  | TypedNextResponse<ForbiddenEditorOnlyBody, 403, "application/json">;`,
+  | TypedRpcResponse<SuccessBody, 200, "application/json">
+  | TypedRpcResponse<BadRequestBody, 400, "application/json">
+  | TypedRpcResponse<InternalServerErrorBody, 500, "application/json">
+  | TypedRpcResponse<UnauthorizedBody, 401, "application/json">
+  | TypedRpcResponse<ForbiddenSuspendedBody, 403, "application/json">
+  | TypedRpcResponse<ForbiddenEditorOnlyBody, 403, "application/json">;`,
       whyItLooksLikeThat:
         "The route extends a shared guardedRouteProcedure, so shared auth/context/error contracts and route-local FORBIDDEN variants all survive into the generated client type.",
       runtime: await readResponsePreview(procedureGuardedResponse),
@@ -422,20 +417,20 @@ export default async function ProcedureExamplesPage() {
   url: { query: { page: "0" } },
 });`,
       inferredType: `type Response =
-  | TypedNextResponse<{
+  | TypedRpcResponse<{
       ok: true;
       source: "procedure-validation-branch";
       page: number;
     }, 200, "application/json">
-  | TypedNextResponse<BadRequestBody, 400, "application/json">
-  | TypedNextResponse<{
+  | TypedRpcResponse<BadRequestBody, 400, "application/json">
+  | TypedRpcResponse<{
       ok: false;
       source: "procedure-validation-branch";
       target: "query";
       issueCount: number;
       receivedPage?: string;
     }, HttpStatusCode, ContentType>
-  | TypedNextResponse<InternalServerErrorBody, 500, "application/json">;`,
+  | TypedRpcResponse<InternalServerErrorBody, 500, "application/json">;`,
       whyItLooksLikeThat:
         "This route returns the custom validation branch through raw NextResponse.json(...), so the body shape survives but status/content-type stay broad compared with response.json(...).",
       runtime: await readResponsePreview(procedureValidationBranchResponse),
@@ -444,7 +439,7 @@ export default async function ProcedureExamplesPage() {
       title: "Plain Response.json route stays broad",
       route: "/api/next-native-response",
       request: `const response = await rpcClient.api["next-native-response"].$get();`,
-      inferredType: `type Response = TypedNextResponse<
+      inferredType: `type Response = TypedRpcResponse<
   unknown,
   HttpStatusCode,
   ContentType
@@ -460,9 +455,9 @@ export default async function ProcedureExamplesPage() {
   init: { redirect: "manual" },
 });`,
       inferredType: `type Response =
-  | TypedNextResponse<undefined, 307, "">
-  | TypedNextResponse<BadRequestBody, 400, "application/json">
-  | TypedNextResponse<InternalServerErrorBody, 500, "application/json">;`,
+  | TypedRpcResponse<undefined, 307, "">
+  | TypedRpcResponse<BadRequestBody, 400, "application/json">
+  | TypedRpcResponse<InternalServerErrorBody, 500, "application/json">;`,
       whyItLooksLikeThat:
         "response.redirect(...) is a typed helper, so both the route and the generated client keep the exact redirect status while preserving the shared default error branch.",
       runtime: await readResponsePreview(redirectResponse),

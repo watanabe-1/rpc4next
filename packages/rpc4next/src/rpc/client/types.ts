@@ -10,12 +10,14 @@ import type { ContentType } from "../lib/content-type-types";
 import type { HttpRequestHeaders } from "../lib/http-request-headers-types";
 import type { HttpStatusCode } from "../lib/http-status-code-types";
 import type { JsonParsed } from "../lib/json-types";
+import type { RpcResponseMetadata } from "../lib/response-types";
 import type { procedureDefinitionSymbol } from "../server/procedure-definition";
 import type { ProcedureInputContract, WithProcedureDefinition } from "../server/procedure-types";
 import type { RouteHandlerResponse, RouteResponse, ValidationSchema } from "../server/route-types";
 import type { InferSchemaOutput } from "../server/schema-inference";
 import type { StandardSchemaV1 } from "../server/standard-schema";
-import type { TypedNextResponse, ValidationInputFor } from "../server/types";
+import type { ValidationInputFor } from "../server/types";
+import type { TypedRpcResponse } from "./response-types";
 
 type DistributeOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
@@ -202,7 +204,7 @@ type InferHttpMethods<T extends HttpMethodMapLike, TCookieMode extends "explicit
       InferValidationSchema<T[K]>,
       TCookieMode
     >
-  ) => Promise<InferTypedNextResponseType<T[K]>>;
+  ) => Promise<InferTypedRpcResponseType<T[K]>>;
 };
 
 type InferHttpMethodValidationSchema<T> = {
@@ -226,13 +228,19 @@ type InferValidationSchema<T> =
 
 type InferNextResponseType<TResponse> = TResponse extends NextResponse<infer U> ? U : unknown;
 
-type InferTypedNextResponseTypeFromResponse<TResponse> = TResponse extends TypedNextResponse
-  ? TResponse
-  : TypedNextResponse<JsonParsed<InferNextResponseType<TResponse>>, HttpStatusCode, ContentType>;
+type InferTypedRpcResponseTypeFromResponse<TResponse> = TResponse extends RpcResponseMetadata<
+  infer TData,
+  infer TStatus,
+  infer TContentType
+> & {
+  json: () => Promise<infer TJson>;
+}
+  ? TypedRpcResponse<TData, TStatus, TContentType, TJson>
+  : TypedRpcResponse<JsonParsed<InferNextResponseType<TResponse>>, HttpStatusCode, ContentType>;
 
-type InferTypedNextResponseType<T> = T extends (...args: never[]) => unknown
-  ? InferTypedNextResponseTypeFromResponse<Awaited<ReturnType<T>>>
-  : TypedNextResponse<never, HttpStatusCode, ContentType>;
+type InferTypedRpcResponseType<T> = T extends (...args: never[]) => unknown
+  ? InferTypedRpcResponseTypeFromResponse<Awaited<ReturnType<T>>>
+  : TypedRpcResponse<never, HttpStatusCode, ContentType>;
 
 /** Runtime contracts required to validate values extracted by `$match()`. */
 export type RpcMatchSchemas = {
