@@ -47,9 +47,8 @@ const normalizeSegment = (value: string) => encodeURIComponent(safeDecode(value)
  * @param dynamicKeys Keys in the same order the capturing groups appear
  */
 export const matchPath = (paths: string[], dynamicKeys: string[]) => {
-  const normalizedSegments = paths
-    .map((segment) => segment.replace(/^\/+|\/+$/g, ""))
-    .filter(Boolean);
+  // Only the leading root marker is a separator; slashes in route keys are data.
+  const normalizedSegments = paths[0] === "/" ? paths.slice(1) : paths;
   const regexPattern =
     normalizedSegments.length === 0
       ? "/"

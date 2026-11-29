@@ -4,6 +4,22 @@ import { matchPath } from "./match";
 
 describe("matchPath", () => {
   it.each([
+    { key: "a/", encoded: "a%2F", shorter: "/a" },
+    { key: "/a", encoded: "%2Fa", shorter: "/a" },
+    { key: "/", encoded: "%2F", shorter: "/" },
+    { key: "/a/", encoded: "%2Fa%2F", shorter: "/a" },
+  ])("preserves static slash data in $key", ({ key, encoded, shorter }) => {
+    const matcher = matchPath(["/", key, "_id"], ["_id"]);
+
+    expect(matcher(`/${encoded}/a%2F/`)).toEqual({
+      params: { id: "a/" },
+      query: {},
+      hash: undefined,
+    });
+    expect(matcher(`${shorter === "/" ? "" : shorter}/a%2F`)).toBeNull();
+  });
+
+  it.each([
     { key: "_%5F%5Fproto__", name: "__proto__", path: "/users/a%2Fb", value: "a/b" },
     {
       key: "___%5F%5Fproto__",
@@ -362,8 +378,8 @@ describe("matchPath", () => {
   });
 
   describe("Root path handling", () => {
-    it("matches root '/' when paths are empty (normalizes to '/')", () => {
-      const matcher = matchPath([], []);
+    it.each([[], ["/"]])("matches root '/' with paths %j", (...paths) => {
+      const matcher = matchPath(paths, []);
       expect(matcher("/")).toEqual({
         params: {},
         query: {},
