@@ -10,8 +10,8 @@ import {
   TYPE_RPC_GENERATED_PATH_STRUCTURE,
 } from "./constants.js";
 import { createRelativeImportPath } from "./path-utils.js";
-import { scanAppDir } from "./route-scanner.js";
-import type { PageManifest, RouteManifest } from "./route-scanner.js";
+import { scanRouteTable } from "./route-table-scanner.js";
+import type { PageManifest, RouteManifest } from "./route-table-scanner.js";
 import { createImport, createStringLiteral } from "./type-utils.js";
 
 export const ROUTE_CONTRACT_GENERATED_MARKER =
@@ -24,6 +24,7 @@ type GeneratedParamsType = {
 };
 
 type GeneratedPathStructure = {
+  validateSnapshot?: () => void;
   wildcardExports?: { file: string; source: string }[];
   paramsTypes: GeneratedParamsType[];
   pathStructure: string;
@@ -113,10 +114,11 @@ export const generatePathStructure = (
     wildcardExports,
     pathStructure,
     imports,
-    pageManifests = [],
+    pageManifests,
     paramsTypes,
-    routeManifests = [],
-  } = scanAppDir(outputPath, baseDir);
+    routeManifests,
+    validateSnapshot,
+  } = scanRouteTable(outputPath, baseDir);
   const pathStructureType = `export type PathStructure = ${TYPE_RPC_GENERATED_PATH_STRUCTURE}<${pathStructure || "{}"}, ${RPC4NEXT_GENERATED_SCHEMA_VERSION}>${STATEMENT_TERMINATOR}`;
 
   const importsStr = imports.length
@@ -131,14 +133,16 @@ export const generatePathStructure = (
     ...TYPE_KEYS.filter((type) => pathStructure.includes(type)),
   ];
   const keyTypesImportStr = createImport(keyTypes.join(" ,"), RPC4NEXT_CLIENT_IMPORT_PATH);
-  const dirParamsTypes = paramsTypes.map(({ paramsType, dirPath, pathname }) => {
+  const dirParamsTypes = paramsTypes.map(({ paramsType, contextParamsType, dirPath, pathname }) => {
     const params = [
       ROUTE_CONTRACT_GENERATED_MARKER,
       "",
       createImport("ProcedureRouteContract", RPC4NEXT_SERVER_GENERATED_IMPORT_PATH),
       "",
-      `export type Params = ${paramsType}${STATEMENT_TERMINATOR}`,
-      `export type RouteContract = ProcedureRouteContract<${createStringLiteral(pathname)}, Params>${STATEMENT_TERMINATOR}`,
+      `export type UrlParams = ${paramsType}${STATEMENT_TERMINATOR}`,
+      `export type ContextParams = ${contextParamsType}${STATEMENT_TERMINATOR}`,
+      `export type Params = UrlParams & ContextParams${STATEMENT_TERMINATOR}`,
+      `export type RouteContract = ProcedureRouteContract<${createStringLiteral(pathname)}, UrlParams, ContextParams>${STATEMENT_TERMINATOR}`,
       "",
       "export const routeContract = {",
       `  pathname: ${createStringLiteral(pathname)},`,
@@ -153,6 +157,7 @@ export const generatePathStructure = (
   });
 
   return {
+    validateSnapshot,
     wildcardExports,
     pathStructure: [
       ROUTE_CONTRACT_GENERATED_MARKER,

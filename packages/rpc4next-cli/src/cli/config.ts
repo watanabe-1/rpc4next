@@ -8,6 +8,8 @@ export interface CliConfig {
   outputPath?: string;
   paramsFile?: string;
   testManifestOutputPath?: string;
+  nextTypesDir?: string;
+  pageSources?: Record<string, string>;
 }
 
 const isNonEmptyString = (value: unknown): value is string =>
@@ -29,6 +31,29 @@ export const loadCliConfig = (cwd = process.cwd()): CliConfig => {
   }
 
   const config: CliConfig = {};
+
+  if ("nextTypesDir" in raw) {
+    if (!isNonEmptyString(raw.nextTypesDir)) {
+      throw new Error(`${CONFIG_FILE_NAME} field "nextTypesDir" must be a string.`);
+    }
+    config.nextTypesDir = raw.nextTypesDir;
+  }
+  if ("pageSources" in raw) {
+    const sources = raw.pageSources;
+    if (
+      !sources ||
+      typeof sources !== "object" ||
+      Array.isArray(sources) ||
+      Object.entries(sources).some(
+        ([key, value]) => !key.startsWith("/") || !isNonEmptyString(value),
+      )
+    ) {
+      throw new Error(
+        `${CONFIG_FILE_NAME} field "pageSources" must map URL paths to source files.`,
+      );
+    }
+    config.pageSources = sources as Record<string, string>;
+  }
 
   if ("baseDir" in raw) {
     if (!isNonEmptyString(raw.baseDir)) {

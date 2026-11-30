@@ -2,8 +2,10 @@
 
 import type { ProcedureRouteContract } from "rpc4next/server/generated";
 
-export type Params = {};
-export type RouteContract = ProcedureRouteContract<"/static-encoding/100%25", Params>;
+export type UrlParams = {};
+export type ContextParams = {};
+export type Params = UrlParams & ContextParams;
+export type RouteContract = ProcedureRouteContract<"/static-encoding/100%25", UrlParams, ContextParams>;
 
 export const routeContract = {
   pathname: "/static-encoding/100%25",

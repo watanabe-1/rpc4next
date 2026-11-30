@@ -2,11 +2,17 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { routeTable } from "../test-helpers/route-table.js";
 import { cleanupTempDir, makeTempDir, writeTree } from "../test-helpers/tmp-dir.js";
 import { handleCli } from "./cli-handler.js";
 import { ROUTE_CONTRACT_GENERATED_MARKER } from "./core/generate-path-structure.js";
 import { toPosixPath } from "./core/path-utils.js";
 import { checkGenerated, generate } from "./generator.js";
+
+const readNextRouteTable = vi.hoisted(() =>
+  vi.fn<(...args: unknown[]) => ReturnType<typeof routeTable>>(),
+);
+vi.mock("./core/next-route-table.js", () => ({ readNextRouteTable }));
 
 describe("generation target safety", () => {
   let tmpDir: string;
@@ -32,6 +38,12 @@ describe("generation target safety", () => {
     tmpDir = makeTempDir();
     vi.spyOn(process, "cwd").mockReturnValue(tmpDir);
     vi.clearAllMocks();
+    readNextRouteTable.mockReturnValue(
+      routeTable(
+        path.join(tmpDir, "app"),
+        ["a", "b", "c"].map((name) => ({ pathname: `/${name}`, file: `${name}/route.ts` })),
+      ),
+    );
     writeTree(tmpDir, {
       app: {
         a: { "route.ts": route, "contract.ts": generated },
@@ -285,6 +297,15 @@ describe("generation target safety", () => {
     expect(checkGenerated(options)).toBe(true);
 
     writeTree(tmpDir, { app: { added: { "route.ts": route } } });
+    readNextRouteTable.mockReturnValue(
+      routeTable(
+        path.join(tmpDir, "app"),
+        ["a", "b", "c", "added"].map((name) => ({
+          pathname: `/${name}`,
+          file: `${name}/route.ts`,
+        })),
+      ),
+    );
 
     expect(checkGenerated(options)).toBe(false);
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("is stale"));
@@ -292,6 +313,15 @@ describe("generation target safety", () => {
 
   it("preserves route directory names containing a TypeScript extension in imports", () => {
     writeTree(tmpDir, { app: { "version.ts": { "route.ts": route } } });
+    readNextRouteTable.mockReturnValue(
+      routeTable(
+        path.join(tmpDir, "app"),
+        ["a", "b", "c", "version.ts"].map((name) => ({
+          pathname: `/${name}`,
+          file: `${name}/route.ts`,
+        })),
+      ),
+    );
 
     expect(handleCli("app", "rpc.ts", {}, logger)).toBe(0);
     expect(fs.readFileSync(path.join(tmpDir, "rpc-test-manifest.ts"), "utf8")).toContain(

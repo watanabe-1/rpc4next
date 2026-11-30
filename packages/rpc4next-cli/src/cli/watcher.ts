@@ -1,109 +1,138 @@
 import chokidar from "chokidar";
+import fs from "node:fs";
+import path from "node:path";
 
-import { END_POINT_FILE_NAMES } from "./constants.js";
-import {
-  clearScanAppDirCacheAbove,
-  clearScanCaches,
-  clearVisitedDirsCacheAbove,
-} from "./core/cache.js";
+import { ROUTE_CONTRACT_GENERATED_MARKER } from "./core/generate-path-structure.js";
+import { metadataRevision, readNextRouteTable } from "./core/next-route-table.js";
 import { relativeFromRoot } from "./core/path-utils.js";
 import { debounceOnceRunningWithTrailing } from "./debounce.js";
 import type { Logger } from "./types.js";
 
 export type WatcherDisposer = () => Promise<void>;
 
+// Inventory source identities, without interpreting Next.js routing conventions.
+export const sourceInventory = (baseDir: string) => {
+  const files: string[] = [];
+  let changedAt = 0n;
+  const visit = (directory: string) => {
+    const stat = fs.statSync(directory, { bigint: true });
+    if (stat.mtimeNs > changedAt) changedAt = stat.mtimeNs;
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const file = path.join(directory, entry.name);
+      if (entry.isDirectory() && entry.name !== "node_modules") visit(file);
+      else if (entry.isFile() && /\.[cm]?[jt]sx?$/.test(entry.name)) {
+        const source = fs.readFileSync(file, "utf8");
+        if (source.startsWith(ROUTE_CONTRACT_GENERATED_MARKER)) continue;
+        files.push(file);
+        const sourceStat = fs.statSync(file, { bigint: true });
+        if (sourceStat.birthtimeNs > changedAt) changedAt = sourceStat.birthtimeNs;
+      }
+    }
+  };
+  visit(baseDir);
+
+  return { key: JSON.stringify(files.sort()), changedAt };
+};
+
 export const setupWatcher = (
   baseDir: string,
   onGenerate: () => Promise<void> | void,
   logger: Logger,
 ): WatcherDisposer => {
-  logger.info(`${relativeFromRoot(baseDir)}`, {
-    event: "watch",
-  });
+  logger.info(relativeFromRoot(baseDir), { event: "watch" });
+  let ready = false;
+  let closed = false;
+  let acceptedInventory: string | undefined;
+  let publishedRevision: string | undefined;
+  let active: Promise<void> | undefined;
+  let lastError: string | undefined;
+  let closePromise: Promise<void> | undefined;
+  let dirty = true;
 
-  const isTargetFiles = (path: string): boolean =>
-    END_POINT_FILE_NAMES.some((fileName) => path.endsWith(fileName));
+  const attempt = async () => {
+    if (closed || !ready || active) return;
+    try {
+      const revision = metadataRevision(baseDir, true);
+      if (!dirty && publishedRevision === revision.key) return;
+      const inventory = sourceInventory(baseDir);
+      if (acceptedInventory !== inventory.key && revision.completedAt < inventory.changedAt) {
+        throw new Error(
+          "Waiting for Next.js to update metadata after source additions, removals or moves.",
+        );
+      }
+      if (!dirty && publishedRevision === revision.key && acceptedInventory === inventory.key)
+        return;
+      readNextRouteTable(baseDir);
+      await onGenerate();
+      if (
+        metadataRevision(baseDir, true).key !== revision.key ||
+        sourceInventory(baseDir).key !== inventory.key
+      ) {
+        dirty = true;
 
-  const changedPaths = new Set<string>();
-
-  // debounceOnceRunningWithTrailing prevents overlapping runs of the generate task.
-  // While `onGenerate` is running, further calls are coalesced into a single trailing run.
-  // Watcher events may still be handled in the meantime unless the event loop is blocked
-  // by heavy synchronous work.
-  const debouncedGenerate = debounceOnceRunningWithTrailing(async () => {
-    // Snapshot current batch to make this run deterministic.
-    const paths = Array.from(changedPaths);
-    changedPaths.clear();
-
-    for (const path of paths) {
-      clearVisitedDirsCacheAbove(path);
-      clearScanAppDirCacheAbove(path);
+        return;
+      }
+      acceptedInventory = inventory.key;
+      publishedRevision = revision.key;
+      dirty = false;
+      lastError = undefined;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message !== lastError) logger.info(message, { event: "waiting" });
+      lastError = message;
     }
-
-    await onGenerate();
-  }, 300);
-
+  };
+  const run = () => {
+    if (closed || active) return;
+    active = attempt().finally(() => {
+      active = undefined;
+    });
+  };
+  const debounced = debounceOnceRunningWithTrailing(run, 300);
   const watcher = chokidar.watch(baseDir, {
     ignoreInitial: true,
-    // If we exclude everything except files using ignored, the watch mode will terminate, so we added "only files" to the exclusion condition.
-    ignored: (path, stats) => !!stats?.isFile() && !isTargetFiles(path),
-    // Polling avoids Windows directory-handle locks that can block renames in watch mode.
     backend: process.platform === "win32" ? "polling" : "auto",
   });
-
-  watcher.on("ready", () => {
-    // First execution
-    debouncedGenerate();
-    watcher.on("all", (event, filePath) => {
-      if (isTargetFiles(filePath)) {
-        const relativePath = relativeFromRoot(filePath);
-        logger.info(relativePath, { event });
-        changedPaths.add(filePath);
-        debouncedGenerate();
-      }
-    });
-  });
-
-  watcher.on("error", (error) => {
-    if (error instanceof Error) {
-      logger.error(`Watcher error: ${error.message}`);
-    } else {
-      logger.error(`Unknown watcher error: ${String(error)}`);
+  watcher.on("all", (event, file) => {
+    if (closed) return;
+    if (event !== "addDir" && event !== "unlinkDir" && !/\.[cm]?[jt]sx?$/.test(file)) return;
+    try {
+      if (fs.readFileSync(file, "utf8").startsWith(ROUTE_CONTRACT_GENERATED_MARKER)) return;
+    } catch {
+      /* Deleted files still invalidate output. */
     }
+    dirty = true;
+    logger.info(relativeFromRoot(file), { event });
+    if (ready) debounced();
   });
-
-  let closePromise: Promise<void> | undefined;
-
-  const cleanup = () => {
-    // Remove signal listeners so recreated watchers do not stay retained by process.
-    process.off("SIGINT", handleSigint);
-    process.off("SIGTERM", handleSigterm);
-
+  watcher.on("ready", () => {
+    ready = true;
+    debounced();
+  });
+  watcher.on("error", (error) => logger.error(`Watcher error: ${String(error)}`));
+  // Next can replace its files or change the active output directory. Resolve it
+  // on every poll rather than retaining handles to one .next location.
+  const timer = setInterval(run, 300);
+  const cleanup = (): Promise<void> => {
     if (!closePromise) {
-      debouncedGenerate.cancel();
-      clearScanCaches();
-      closePromise = watcher
-        .close()
-        .then(() => {
-          logger.info("Watcher closed.", { event: "watch" });
-        })
-        .catch((err) => {
-          logger.error(`Failed to close watcher: ${err.message}`);
-        });
+      closed = true;
+      clearInterval(timer);
+      debounced.cancel();
+      process.off("SIGINT", handleSignal);
+      process.off("SIGTERM", handleSignal);
+      closePromise = watcher.close().then(async () => {
+        await active;
+        logger.info("Watcher closed.", { event: "watch" });
+      });
     }
 
     return closePromise;
   };
-
-  const handleSigint = () => {
+  const handleSignal = () => {
     void cleanup();
   };
-  const handleSigterm = () => {
-    void cleanup();
-  };
-
-  process.on("SIGINT", handleSigint);
-  process.on("SIGTERM", handleSigterm);
+  process.on("SIGINT", handleSignal);
+  process.on("SIGTERM", handleSignal);
 
   return cleanup;
 };

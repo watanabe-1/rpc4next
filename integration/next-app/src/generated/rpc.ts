@@ -55,8 +55,6 @@ import type { Query as Query_56a6df9ad49eb575 } from "../../app/patterns/native-
 import type Page_d38b38fed2ec9f91 from "../../app/patterns/optional-catch-all/[[...parts]]/page";
 import type Page_8636af1013bbed4a from "../../app/patterns/page";
 import type Page_79cdb44a777689a5 from "../../app/patterns/page-helpers/page";
-import type { Query as Query_a225dbe0859c0786 } from "../../app/patterns/parallel/@analytics/conflict/page";
-import type { Query as Query_eb5c77419f06a684 } from "../../app/patterns/parallel/@analytics/shared/page";
 import type Page_788e67e18069669b from "../../app/patterns/parallel/@analytics/views/page";
 import type { Query as Query_1165dea19c1054c6 } from "../../app/patterns/parallel/@team/conflict/page";
 import type Page_cd2765a820488e3c from "../../app/patterns/parallel/@team/members/page";
@@ -72,6 +70,7 @@ import type { GET as GET_349894c702267495 } from "../../app/reserved-routes/$get
 import type Page_a1b876b4b91f7bfd from "../../app/reserved-routes/$url/child/page";
 import type Page_875818cff01b68ea from "../../app/reserved-routes/$url/page";
 import type Page_725119f2beb3bb1f from "../../app/response-handling/page";
+import type Page_9ee6d5e56f657841 from "../../app/static-encoding/%5Fa%2523b/page";
 import type Page_79655d0ab49e4d46 from "../../app/static-encoding/%E6%97%A5%E6%9C%AC%E8%AA%9E/page";
 import type Page_0abc5ba00a7184a9 from "../../app/static-encoding/100%25/page";
 import type Page_324946a79516dad9 from "../../app/static-encoding/a%20b/page";
@@ -80,147 +79,148 @@ import type Page_a70df18ea09ed2b4 from "../../app/static-encoding/a%2523b/page";
 import type Page_973b333cc1d2f7e2 from "../../app/static-encoding/a%2Fb/page";
 import type Page_234e166249ac19be from "../../app/static-encoding/a%3Fb/page";
 
-export type PathStructure = RpcGeneratedPathStructure<PageRouteMarker<typeof Page_5f11bc234a1e0c67> & RpcEndpoint & {
-  "users": Record<QueryKey, Query_1c5da6b14413cdb4> & RpcEndpoint & {
-    "_id": PageRouteMarker<typeof Page_377ba28c348c5578> & RpcEndpoint & Record<ParamsKey, { "id": string }>
-  },
+export type PathStructure = RpcGeneratedPathStructure<RpcEndpoint & PageRouteMarker<typeof Page_5f11bc234a1e0c67> & {
   "api": {
-    "client-bundle-leak-sentinel": { "$get": typeof GET_1505e5e59b9e28fa } & RpcEndpoint,
-    "contract-route": { "$get": typeof GET_1cdff2d46851497f } & RpcEndpoint,
-    "error-demo": { "$get": typeof GET_871f64658e86ddce } & RpcEndpoint,
-    "explicit-output": { "$get": typeof GET_9a772c8949962aeb } & RpcEndpoint,
-    "next-native": { "$get": typeof GET_ac9bcfb08eed44cd } & RpcEndpoint & {
-      "_itemId": Record<QueryKey, Query_d938edf6d3390d15> & { "$get": typeof GET_de7c3f3aefa104c1 } & RpcEndpoint & Record<ParamsKey, { "itemId": string }>
+    "client-bundle-leak-sentinel": RpcEndpoint & { "$get": typeof GET_1505e5e59b9e28fa },
+    "contract-route": RpcEndpoint & { "$get": typeof GET_1cdff2d46851497f },
+    "error-demo": RpcEndpoint & { "$get": typeof GET_871f64658e86ddce },
+    "explicit-output": RpcEndpoint & { "$get": typeof GET_9a772c8949962aeb },
+    "next-native": RpcEndpoint & { "$get": typeof GET_ac9bcfb08eed44cd } & {
+      "_itemId": RpcEndpoint & Record<ParamsKey, { "itemId": string; }> & Record<QueryKey, Query_d938edf6d3390d15> & { "$get": typeof GET_de7c3f3aefa104c1 }
     },
-    "next-native-response": { "$get": typeof GET_f6b301e60ff73f39 } & RpcEndpoint,
-    "optional-status": { "$get": typeof GET_882a5ef2538c6a09 } & RpcEndpoint,
-    "posts": { "$post": typeof POST_90625e305d8eaaef } & RpcEndpoint,
+    "next-native-response": RpcEndpoint & { "$get": typeof GET_f6b301e60ff73f39 },
+    "optional-status": RpcEndpoint & { "$get": typeof GET_882a5ef2538c6a09 },
+    "posts": RpcEndpoint & { "$post": typeof POST_90625e305d8eaaef },
     "procedure-contract": {
-      "_userId": { "$get": typeof GET_3919bdb64fa44631 } & RpcEndpoint & Record<ParamsKey, { "userId": string }>
+      "_userId": RpcEndpoint & Record<ParamsKey, { "userId": string; }> & { "$get": typeof GET_3919bdb64fa44631 }
     },
-    "procedure-defaults-error": { "$get": typeof GET_bcc78455031f398c } & RpcEndpoint,
-    "procedure-file-download": { "$get": typeof GET_87bbb1cbdcfc4091 } & RpcEndpoint,
-    "procedure-form-data": { "$post": typeof POST_abb045cb5ac672e1 } & RpcEndpoint,
+    "procedure-defaults-error": RpcEndpoint & { "$get": typeof GET_bcc78455031f398c },
+    "procedure-file-download": RpcEndpoint & { "$get": typeof GET_87bbb1cbdcfc4091 },
+    "procedure-form-data": RpcEndpoint & { "$post": typeof POST_abb045cb5ac672e1 },
     "procedure-guarded": {
-      "_userId": { "$get": typeof GET_98a6cb8e2c497f98 } & RpcEndpoint & Record<ParamsKey, { "userId": string }>
+      "_userId": RpcEndpoint & Record<ParamsKey, { "userId": string; }> & { "$get": typeof GET_98a6cb8e2c497f98 }
     },
-    "procedure-invalid-output": { "$get": typeof GET_deded1d327aade95 } & RpcEndpoint,
-    "procedure-response-redirect": { "$get": typeof GET_6f931f4b52452942 } & RpcEndpoint,
-    "procedure-response-text": { "$get": typeof GET_606490d8c1f931f7 } & RpcEndpoint,
-    "procedure-submit": { "$post": typeof POST_ff7e41c09dae8fb9 } & RpcEndpoint,
-    "procedure-validation-branch": { "$get": typeof GET_9e56a535c83ceae0 } & RpcEndpoint,
-    "redirect-me": { "$get": typeof GET_61a9f4b9fd49ccf5 } & RpcEndpoint,
-    "request-meta": { "$get": typeof GET_fbb09db60ba2ae51 } & RpcEndpoint,
+    "procedure-invalid-output": RpcEndpoint & { "$get": typeof GET_deded1d327aade95 },
+    "procedure-response-redirect": RpcEndpoint & { "$get": typeof GET_6f931f4b52452942 },
+    "procedure-response-text": RpcEndpoint & { "$get": typeof GET_606490d8c1f931f7 },
+    "procedure-submit": RpcEndpoint & { "$post": typeof POST_ff7e41c09dae8fb9 },
+    "procedure-validation-branch": RpcEndpoint & { "$get": typeof GET_9e56a535c83ceae0 },
+    "redirect-me": RpcEndpoint & { "$get": typeof GET_61a9f4b9fd49ccf5 },
+    "request-meta": RpcEndpoint & { "$get": typeof GET_fbb09db60ba2ae51 },
     "users": {
-      "_userId": { "$get": typeof GET_b6e4799d411d6efe } & RpcEndpoint & Record<ParamsKey, { "userId": string }>
+      "_userId": RpcEndpoint & Record<ParamsKey, { "userId": string; }> & { "$get": typeof GET_b6e4799d411d6efe }
     }
   },
   "contexts": {
-    "_tenant": {
-      "feed": PageRouteMarker<typeof Page_0bc95f39a44bbaaa> & RpcEndpoint & Record<ParamsKey, { "tenant": string }>
+    "_tenant": Record<ParamsKey, Pick<{ "tenant": string; }, "tenant">> & {
+      "feed": RpcEndpoint & Record<ParamsKey, { "tenant": string; }> & PageRouteMarker<typeof Page_0bc95f39a44bbaaa>
     },
     "photo": {
-      "_id": PageRouteMarker<typeof Page_e96b36ee2078c275> & RpcEndpoint & Record<ParamsKey, { "id": string }>
+      "_id": RpcEndpoint & Record<ParamsKey, { "id": string; }> & PageRouteMarker<typeof Page_e96b36ee2078c275>
     }
   },
-  "e2e-client": PageRouteMarker<typeof Page_38c066c7ee3c5334> & RpcEndpoint,
-  "feed": PageRouteMarker<typeof Page_f20ba6bf73502dc1> & RpcEndpoint,
+  "e2e-client": RpcEndpoint & PageRouteMarker<typeof Page_38c066c7ee3c5334>,
+  "feed": RpcEndpoint & PageRouteMarker<typeof Page_f20ba6bf73502dc1>,
   "param-names": {
     "catch": {
       "four": {
-        "___%5F%5F%5F%5Fid": { "$get": typeof GET_96406ebb4b111221 } & RpcEndpoint & Record<ParamsKey, { "____id": string[] }>
+        "___%5F%5F%5F%5Fid": RpcEndpoint & Record<ParamsKey, { "____id": string[]; }> & { "$get": typeof GET_96406ebb4b111221 }
       },
       "one": {
-        "___%5Fid": { "$get": typeof GET_66a653af25c0d6ac } & RpcEndpoint & Record<ParamsKey, { "_id": string[] }>
+        "___%5Fid": RpcEndpoint & Record<ParamsKey, { "_id": string[]; }> & { "$get": typeof GET_66a653af25c0d6ac }
       },
       "plain": {
-        "___id": { "$get": typeof GET_c92fa6d4f8c0670d } & RpcEndpoint & Record<ParamsKey, { "id": string[] }>
+        "___id": RpcEndpoint & Record<ParamsKey, { "id": string[]; }> & { "$get": typeof GET_c92fa6d4f8c0670d }
       },
       "two": {
-        "___%5F%5Fid": { "$get": typeof GET_6b728dc6978bfcc1 } & RpcEndpoint & Record<ParamsKey, { "__id": string[] }>
+        "___%5F%5Fid": RpcEndpoint & Record<ParamsKey, { "__id": string[]; }> & { "$get": typeof GET_6b728dc6978bfcc1 }
       }
     },
     "dynamic": {
       "four": {
-        "_%5F%5F%5F%5Fid": { "$get": typeof GET_6e6369577e1a513d } & RpcEndpoint & Record<ParamsKey, { "____id": string }>
+        "_%5F%5F%5F%5Fid": RpcEndpoint & Record<ParamsKey, { "____id": string; }> & { "$get": typeof GET_6e6369577e1a513d }
       },
       "one": {
-        "_%5Fid": { "$get": typeof GET_928ddd6db4a8b981 } & RpcEndpoint & Record<ParamsKey, { "_id": string }>
+        "_%5Fid": RpcEndpoint & Record<ParamsKey, { "_id": string; }> & { "$get": typeof GET_928ddd6db4a8b981 }
       },
       "plain": {
-        "_id": { "$get": typeof GET_59a01c7e53284807 } & RpcEndpoint & Record<ParamsKey, { "id": string }>
+        "_id": RpcEndpoint & Record<ParamsKey, { "id": string; }> & { "$get": typeof GET_59a01c7e53284807 }
       },
       "two": {
-        "_%5F%5Fid": { "$get": typeof GET_9327205a494c20d2 } & RpcEndpoint & Record<ParamsKey, { "__id": string }>
+        "_%5F%5Fid": RpcEndpoint & Record<ParamsKey, { "__id": string; }> & { "$get": typeof GET_9327205a494c20d2 }
       }
     },
     "optional": {
       "four": {
-        "_____%5F%5F%5F%5Fid": { "$get": typeof GET_aa19e4950161a356 } & RpcEndpoint & Record<ParamsKey, { "____id": string[] | undefined }>
+        "_____%5F%5F%5F%5Fid": RpcEndpoint & Record<ParamsKey, { "____id"?: string[]; }> & { "$get": typeof GET_aa19e4950161a356 }
       },
       "one": {
-        "_____%5Fid": { "$get": typeof GET_964ed4355776626b } & RpcEndpoint & Record<ParamsKey, { "_id": string[] | undefined }>
+        "_____%5Fid": RpcEndpoint & Record<ParamsKey, { "_id"?: string[]; }> & { "$get": typeof GET_964ed4355776626b }
       },
       "plain": {
-        "_____id": { "$get": typeof GET_138c83ffc826e117 } & RpcEndpoint & Record<ParamsKey, { "id": string[] | undefined }>
+        "_____id": RpcEndpoint & Record<ParamsKey, { "id"?: string[]; }> & { "$get": typeof GET_138c83ffc826e117 }
       },
       "two": {
-        "_____%5F%5Fid": { "$get": typeof GET_39c5e780947ad293 } & RpcEndpoint & Record<ParamsKey, { "__id": string[] | undefined }>
+        "_____%5F%5Fid": RpcEndpoint & Record<ParamsKey, { "__id"?: string[]; }> & { "$get": typeof GET_39c5e780947ad293 }
       }
     }
   },
-  "patterns": PageRouteMarker<typeof Page_8636af1013bbed4a> & RpcEndpoint & {
-    "%5Fescaped": PageRouteMarker<typeof Page_96ecf6fa8566fbe4> & RpcEndpoint,
-    "%E3%81%ZZ": PageRouteMarker<typeof Page_68eb0f7249e31d28> & RpcEndpoint,
-    "reports": PageRouteMarker<typeof Page_ce69f0ecf7424845> & RpcEndpoint,
+  "patterns": RpcEndpoint & PageRouteMarker<typeof Page_8636af1013bbed4a> & {
+    "%5Fescaped": RpcEndpoint & PageRouteMarker<typeof Page_96ecf6fa8566fbe4>,
+    "%E3%81%ZZ": RpcEndpoint & PageRouteMarker<typeof Page_68eb0f7249e31d28>,
     "catch-all": {
-      "___parts": PageRouteMarker<typeof Page_0b1738dbbaa74a00> & RpcEndpoint & Record<ParamsKey, { "parts": string[] }>
+      "___parts": RpcEndpoint & Record<ParamsKey, { "parts": string[]; }> & PageRouteMarker<typeof Page_0b1738dbbaa74a00>
     },
-    "client-page": PageRouteMarker<typeof Page_3284828b6f1a8f87> & RpcEndpoint,
+    "client-page": RpcEndpoint & PageRouteMarker<typeof Page_3284828b6f1a8f87>,
     "dynamic": {
-      "_category": PageRouteMarker<typeof Page_33255c6a6746256a> & RpcEndpoint & Record<ParamsKey, { "category": string }> & {
-        "_item": PageRouteMarker<typeof Page_0125c4bb93973531> & RpcEndpoint & Record<ParamsKey, { "category": string; "item": string; }>
+      "_category": RpcEndpoint & Record<ParamsKey, { "category": string; }> & PageRouteMarker<typeof Page_33255c6a6746256a> & Record<ParamsKey, Pick<{ "category": string; "item": string; }, "category">> & {
+        "_item": RpcEndpoint & Record<ParamsKey, { "category": string; "item": string; }> & PageRouteMarker<typeof Page_0125c4bb93973531>
       }
     },
-    "inferred-query": PageRouteMarker<typeof Page_2c846c950cc20c49> & RpcEndpoint,
-    "native-query": Record<QueryKey, Query_56a6df9ad49eb575> & RpcEndpoint,
+    "inferred-query": RpcEndpoint & PageRouteMarker<typeof Page_2c846c950cc20c49>,
+    "native-query": RpcEndpoint & Record<QueryKey, Query_56a6df9ad49eb575>,
     "optional-catch-all": {
-      "_____parts": PageRouteMarker<typeof Page_d38b38fed2ec9f91> & RpcEndpoint & Record<ParamsKey, { "parts": string[] | undefined }>
+      "_____parts": RpcEndpoint & Record<ParamsKey, { "parts"?: string[]; }> & PageRouteMarker<typeof Page_d38b38fed2ec9f91>
     },
-    "page-helpers": PageRouteMarker<typeof Page_79cdb44a777689a5> & RpcEndpoint,
-    "parallel": PageRouteMarker<typeof Page_608a7d9f533a2285> & RpcEndpoint & {
-      "conflict": Record<QueryKey, Query_a225dbe0859c0786> & RpcEndpoint & Record<QueryKey, Query_1165dea19c1054c6> & RpcEndpoint,
-      "shared": Record<QueryKey, Query_eb5c77419f06a684> & RpcEndpoint & Record<QueryKey, Query_d2cdb95e2a09dd30> & RpcEndpoint,
-      "views": PageRouteMarker<typeof Page_788e67e18069669b> & RpcEndpoint,
-      "members": PageRouteMarker<typeof Page_cd2765a820488e3c> & RpcEndpoint
+    "page-helpers": RpcEndpoint & PageRouteMarker<typeof Page_79cdb44a777689a5>,
+    "parallel": RpcEndpoint & PageRouteMarker<typeof Page_608a7d9f533a2285> & {
+      "conflict": RpcEndpoint & Record<QueryKey, Query_1165dea19c1054c6>,
+      "members": RpcEndpoint & PageRouteMarker<typeof Page_cd2765a820488e3c>,
+      "shared": RpcEndpoint & Record<QueryKey, Query_d2cdb95e2a09dd30>,
+      "views": RpcEndpoint & PageRouteMarker<typeof Page_788e67e18069669b>
     },
-    "search": PageRouteMarker<typeof Page_14a3d277b7c2ce94> & RpcEndpoint
+    "reports": RpcEndpoint & PageRouteMarker<typeof Page_ce69f0ecf7424845>,
+    "search": RpcEndpoint & PageRouteMarker<typeof Page_14a3d277b7c2ce94>
   },
   "photo": {
-    "_id": PageRouteMarker<typeof Page_17fbe6f0abbd0030> & RpcEndpoint & Record<ParamsKey, { "id": string }> & {
-      "comments": {
-        "_commentId": PageRouteMarker<typeof Page_ec4d53d56d2cdbe0> & RpcEndpoint & Record<ParamsKey, { "id": string; "commentId": string; }>
+    "_id": RpcEndpoint & Record<ParamsKey, { "id": string; }> & PageRouteMarker<typeof Page_17fbe6f0abbd0030> & Record<ParamsKey, Pick<{ "id": string; "commentId": string; }, "id">> & {
+      "comments": Record<ParamsKey, Pick<{ "id": string; "commentId": string; }, "id">> & {
+        "_commentId": RpcEndpoint & Record<ParamsKey, { "id": string; "commentId": string; }> & PageRouteMarker<typeof Page_ec4d53d56d2cdbe0>
       }
     }
   },
-  "procedure-examples": PageRouteMarker<typeof Page_6fe4147621bd043b> & RpcEndpoint,
-  "procedure-page-meta": PageRouteMarker<typeof Page_d2a7341cc304c4d8> & RpcEndpoint,
+  "procedure-examples": RpcEndpoint & PageRouteMarker<typeof Page_6fe4147621bd043b>,
+  "procedure-page-meta": RpcEndpoint & PageRouteMarker<typeof Page_d2a7341cc304c4d8>,
   "reserved-routes": {
-    "%24get": { "$get": typeof GET_349894c702267495 } & RpcEndpoint & {
-      "child": { "$get": typeof GET_a598afd861d0a3c6 } & RpcEndpoint
+    "%24get": RpcEndpoint & { "$get": typeof GET_349894c702267495 } & {
+      "child": RpcEndpoint & { "$get": typeof GET_a598afd861d0a3c6 }
     },
-    "%24url": PageRouteMarker<typeof Page_875818cff01b68ea> & RpcEndpoint & {
-      "child": PageRouteMarker<typeof Page_a1b876b4b91f7bfd> & RpcEndpoint
+    "%24url": RpcEndpoint & PageRouteMarker<typeof Page_875818cff01b68ea> & {
+      "child": RpcEndpoint & PageRouteMarker<typeof Page_a1b876b4b91f7bfd>
     }
   },
-  "response-handling": PageRouteMarker<typeof Page_725119f2beb3bb1f> & RpcEndpoint,
+  "response-handling": RpcEndpoint & PageRouteMarker<typeof Page_725119f2beb3bb1f>,
   "static-encoding": {
-    "日本語": PageRouteMarker<typeof Page_79655d0ab49e4d46> & RpcEndpoint,
-    "100%": PageRouteMarker<typeof Page_0abc5ba00a7184a9> & RpcEndpoint,
-    "a b": PageRouteMarker<typeof Page_324946a79516dad9> & RpcEndpoint,
-    "a#b": PageRouteMarker<typeof Page_c185f68f0a37fc78> & RpcEndpoint,
-    "a%2523b": PageRouteMarker<typeof Page_a70df18ea09ed2b4> & RpcEndpoint,
-    "a/b": PageRouteMarker<typeof Page_973b333cc1d2f7e2> & RpcEndpoint,
-    "a?b": PageRouteMarker<typeof Page_234e166249ac19be> & RpcEndpoint
+    "%5Fa%2523b": RpcEndpoint & PageRouteMarker<typeof Page_9ee6d5e56f657841>,
+    "100%": RpcEndpoint & PageRouteMarker<typeof Page_0abc5ba00a7184a9>,
+    "a b": RpcEndpoint & PageRouteMarker<typeof Page_324946a79516dad9>,
+    "a#b": RpcEndpoint & PageRouteMarker<typeof Page_c185f68f0a37fc78>,
+    "a%2523b": RpcEndpoint & PageRouteMarker<typeof Page_a70df18ea09ed2b4>,
+    "a/b": RpcEndpoint & PageRouteMarker<typeof Page_973b333cc1d2f7e2>,
+    "a?b": RpcEndpoint & PageRouteMarker<typeof Page_234e166249ac19be>,
+    "日本語": RpcEndpoint & PageRouteMarker<typeof Page_79655d0ab49e4d46>
+  },
+  "users": RpcEndpoint & Record<QueryKey, Query_1c5da6b14413cdb4> & {
+    "_id": RpcEndpoint & Record<ParamsKey, { "id": string; }> & PageRouteMarker<typeof Page_377ba28c348c5578>
   }
 }, 2>;

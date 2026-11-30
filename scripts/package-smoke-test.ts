@@ -150,6 +150,17 @@ const installFixture = async (cwd: string, packs: PackedPackage[], packDir: stri
     private: true,
     type: "module",
     dependencies,
+    devDependencies: {
+      typescript: readJson<{ devDependencies: { typescript: string } }>(
+        path.join(repoRoot, "package.json"),
+      ).devDependencies.typescript,
+      "@types/node": readJson<{ devDependencies: { "@types/node": string } }>(
+        path.join(repoRoot, "package.json"),
+      ).devDependencies["@types/node"],
+      "@types/react": readJson<{ devDependencies: { "@types/react": string } }>(
+        path.join(repoRoot, "integration/next-app/package.json"),
+      ).devDependencies["@types/react"],
+    },
     // Even nested workspace dependencies must use this build, never the registry.
     overrides: Object.fromEntries(packs.map((pack) => [pack.name, `$${pack.name}`])),
   });
@@ -285,6 +296,11 @@ const runCliSmoke = async (cwd: string, cliPackageDir: string) => {
 
   const packageJson = readJson<{ bin: { rpc4next: string } }>(
     path.join(cliPackageDir, "package.json"),
+  );
+  await run(
+    nodeCommand,
+    ["--no-global-search-paths", path.join(cwd, "node_modules/next/dist/bin/next"), "typegen"],
+    cwd,
   );
   await run(
     nodeCommand,

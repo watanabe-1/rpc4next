@@ -25,11 +25,6 @@ export const testRoutes = [
     load: () => import("../../app/api/explicit-output/route") as unknown as Promise<RpcTestRouteModule>,
   },
   {
-    pathname: "/api/next-native/[itemId]",
-    methods: ["GET"],
-    load: () => import("../../app/api/next-native/[itemId]/route") as unknown as Promise<RpcTestRouteModule>,
-  },
-  {
     pathname: "/api/next-native",
     methods: ["GET"],
     load: () => import("../../app/api/next-native/route") as unknown as Promise<RpcTestRouteModule>,
@@ -38,6 +33,11 @@ export const testRoutes = [
     pathname: "/api/next-native-response",
     methods: ["GET"],
     load: () => import("../../app/api/next-native-response/route") as unknown as Promise<RpcTestRouteModule>,
+  },
+  {
+    pathname: "/api/next-native/[itemId]",
+    methods: ["GET"],
+    load: () => import("../../app/api/next-native/[itemId]/route") as unknown as Promise<RpcTestRouteModule>,
   },
   {
     pathname: "/api/optional-status",
@@ -175,33 +175,32 @@ export const testRoutes = [
     load: () => import("../../app/param-names/optional/two/[[...__id]]/route") as unknown as Promise<RpcTestRouteModule>,
   },
   {
-    pathname: "/reserved-routes/%24get/child",
-    methods: ["GET"],
-    load: () => import("../../app/reserved-routes/$get/child/route") as unknown as Promise<RpcTestRouteModule>,
-  },
-  {
-    pathname: "/reserved-routes/%24get",
+    pathname: "/reserved-routes/$get",
     methods: ["GET"],
     load: () => import("../../app/reserved-routes/$get/route") as unknown as Promise<RpcTestRouteModule>,
+  },
+  {
+    pathname: "/reserved-routes/$get/child",
+    methods: ["GET"],
+    load: () => import("../../app/reserved-routes/$get/child/route") as unknown as Promise<RpcTestRouteModule>,
   },
 ] as const satisfies readonly RpcTestRoute[];
 
 export const testPages = [
   {
-    file: "../../app/(admin)/users/[id]/page",
-    pathname: "/users/[id]",
-    load: () => import("../../app/(admin)/users/[id]/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/(admin)/users/[id]/page").default }>,
-  },
-  {
-    file: "../../app/(public)/users/page",
-    pathname: "/users",
-    queryType: undefined as unknown as import("../../app/(public)/users/page").Query,
-    load: () => import("../../app/(public)/users/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/(public)/users/page").default }>,
+    file: "../../app/page",
+    pathname: "/",
+    load: () => import("../../app/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/page").default }>,
   },
   {
     file: "../../app/contexts/[tenant]/feed/page",
     pathname: "/contexts/[tenant]/feed",
     load: () => import("../../app/contexts/[tenant]/feed/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/contexts/[tenant]/feed/page").default }>,
+  },
+  {
+    file: "../../app/contexts/[tenant]/feed/@modal/(..)(..)photo/[id]/page",
+    pathname: "/contexts/photo/[id]",
+    load: () => import("../../app/contexts/[tenant]/feed/@modal/(..)(..)photo/[id]/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/contexts/[tenant]/feed/@modal/(..)(..)photo/[id]/page").default }>,
   },
   {
     file: "../../app/contexts/photo/[id]/page",
@@ -219,24 +218,19 @@ export const testPages = [
     load: () => import("../../app/feed/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/feed/page").default }>,
   },
   {
-    file: "../../app/page",
-    pathname: "/",
-    load: () => import("../../app/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/page").default }>,
+    file: "../../app/patterns/page",
+    pathname: "/patterns",
+    load: () => import("../../app/patterns/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/page").default }>,
+  },
+  {
+    file: "../../app/patterns/%E3%81%ZZ/page",
+    pathname: "/patterns/%E3%81%ZZ",
+    load: () => import("../../app/patterns/%E3%81%ZZ/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/%E3%81%ZZ/page").default }>,
   },
   {
     file: "../../app/patterns/%5Fescaped/page",
     pathname: "/patterns/_escaped",
     load: () => import("../../app/patterns/%5Fescaped/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/%5Fescaped/page").default }>,
-  },
-  {
-    file: "../../app/patterns/%E3%81%ZZ/page",
-    pathname: "/patterns/%25E3%2581%25ZZ",
-    load: () => import("../../app/patterns/%E3%81%ZZ/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/%E3%81%ZZ/page").default }>,
-  },
-  {
-    file: "../../app/patterns/(grouped)/reports/page",
-    pathname: "/patterns/reports",
-    load: () => import("../../app/patterns/(grouped)/reports/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/(grouped)/reports/page").default }>,
   },
   {
     file: "../../app/patterns/catch-all/[...parts]/page",
@@ -249,14 +243,14 @@ export const testPages = [
     load: () => import("../../app/patterns/client-page/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/client-page/page").default }>,
   },
   {
-    file: "../../app/patterns/dynamic/[category]/[item]/page",
-    pathname: "/patterns/dynamic/[category]/[item]",
-    load: () => import("../../app/patterns/dynamic/[category]/[item]/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/dynamic/[category]/[item]/page").default }>,
-  },
-  {
     file: "../../app/patterns/dynamic/[category]/page",
     pathname: "/patterns/dynamic/[category]",
     load: () => import("../../app/patterns/dynamic/[category]/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/dynamic/[category]/page").default }>,
+  },
+  {
+    file: "../../app/patterns/dynamic/[category]/[item]/page",
+    pathname: "/patterns/dynamic/[category]/[item]",
+    load: () => import("../../app/patterns/dynamic/[category]/[item]/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/dynamic/[category]/[item]/page").default }>,
   },
   {
     file: "../../app/patterns/inferred-query/page",
@@ -280,26 +274,15 @@ export const testPages = [
     load: () => import("../../app/patterns/page-helpers/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/page-helpers/page").default }>,
   },
   {
-    file: "../../app/patterns/page",
-    pathname: "/patterns",
-    load: () => import("../../app/patterns/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/page").default }>,
+    file: "../../app/patterns/parallel/page",
+    pathname: "/patterns/parallel",
+    load: () => import("../../app/patterns/parallel/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/parallel/page").default }>,
   },
   {
     file: "../../app/patterns/parallel/@analytics/conflict/page",
     pathname: "/patterns/parallel/conflict",
     queryType: undefined as unknown as import("../../app/patterns/parallel/@analytics/conflict/page").Query,
     load: () => import("../../app/patterns/parallel/@analytics/conflict/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/parallel/@analytics/conflict/page").default }>,
-  },
-  {
-    file: "../../app/patterns/parallel/@analytics/shared/page",
-    pathname: "/patterns/parallel/shared",
-    queryType: undefined as unknown as import("../../app/patterns/parallel/@analytics/shared/page").Query,
-    load: () => import("../../app/patterns/parallel/@analytics/shared/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/parallel/@analytics/shared/page").default }>,
-  },
-  {
-    file: "../../app/patterns/parallel/@analytics/views/page",
-    pathname: "/patterns/parallel/views",
-    load: () => import("../../app/patterns/parallel/@analytics/views/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/parallel/@analytics/views/page").default }>,
   },
   {
     file: "../../app/patterns/parallel/@team/conflict/page",
@@ -313,15 +296,26 @@ export const testPages = [
     load: () => import("../../app/patterns/parallel/@team/members/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/parallel/@team/members/page").default }>,
   },
   {
+    file: "../../app/patterns/parallel/@analytics/shared/page",
+    pathname: "/patterns/parallel/shared",
+    queryType: undefined as unknown as import("../../app/patterns/parallel/@analytics/shared/page").Query,
+    load: () => import("../../app/patterns/parallel/@analytics/shared/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/parallel/@analytics/shared/page").default }>,
+  },
+  {
     file: "../../app/patterns/parallel/@team/shared/page",
     pathname: "/patterns/parallel/shared",
     queryType: undefined as unknown as import("../../app/patterns/parallel/@team/shared/page").Query,
     load: () => import("../../app/patterns/parallel/@team/shared/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/parallel/@team/shared/page").default }>,
   },
   {
-    file: "../../app/patterns/parallel/page",
-    pathname: "/patterns/parallel",
-    load: () => import("../../app/patterns/parallel/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/parallel/page").default }>,
+    file: "../../app/patterns/parallel/@analytics/views/page",
+    pathname: "/patterns/parallel/views",
+    load: () => import("../../app/patterns/parallel/@analytics/views/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/parallel/@analytics/views/page").default }>,
+  },
+  {
+    file: "../../app/patterns/(grouped)/reports/page",
+    pathname: "/patterns/reports",
+    load: () => import("../../app/patterns/(grouped)/reports/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/(grouped)/reports/page").default }>,
   },
   {
     file: "../../app/patterns/search/page",
@@ -329,14 +323,24 @@ export const testPages = [
     load: () => import("../../app/patterns/search/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/patterns/search/page").default }>,
   },
   {
-    file: "../../app/photo/[id]/comments/[commentId]/page",
-    pathname: "/photo/[id]/comments/[commentId]",
-    load: () => import("../../app/photo/[id]/comments/[commentId]/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/photo/[id]/comments/[commentId]/page").default }>,
+    file: "../../app/feed/@modal/(..)photo/[id]/page",
+    pathname: "/photo/[id]",
+    load: () => import("../../app/feed/@modal/(..)photo/[id]/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/feed/@modal/(..)photo/[id]/page").default }>,
   },
   {
     file: "../../app/photo/[id]/page",
     pathname: "/photo/[id]",
     load: () => import("../../app/photo/[id]/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/photo/[id]/page").default }>,
+  },
+  {
+    file: "../../app/feed/@drilldown/(..)photo/[id]/comments/[commentId]/page",
+    pathname: "/photo/[id]/comments/[commentId]",
+    load: () => import("../../app/feed/@drilldown/(..)photo/[id]/comments/[commentId]/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/feed/@drilldown/(..)photo/[id]/comments/[commentId]/page").default }>,
+  },
+  {
+    file: "../../app/photo/[id]/comments/[commentId]/page",
+    pathname: "/photo/[id]/comments/[commentId]",
+    load: () => import("../../app/photo/[id]/comments/[commentId]/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/photo/[id]/comments/[commentId]/page").default }>,
   },
   {
     file: "../../app/procedure-examples/page",
@@ -349,14 +353,14 @@ export const testPages = [
     load: () => import("../../app/procedure-page-meta/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/procedure-page-meta/page").default }>,
   },
   {
-    file: "../../app/reserved-routes/$url/child/page",
-    pathname: "/reserved-routes/%24url/child",
-    load: () => import("../../app/reserved-routes/$url/child/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/reserved-routes/$url/child/page").default }>,
+    file: "../../app/reserved-routes/$url/page",
+    pathname: "/reserved-routes/$url",
+    load: () => import("../../app/reserved-routes/$url/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/reserved-routes/$url/page").default }>,
   },
   {
-    file: "../../app/reserved-routes/$url/page",
-    pathname: "/reserved-routes/%24url",
-    load: () => import("../../app/reserved-routes/$url/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/reserved-routes/$url/page").default }>,
+    file: "../../app/reserved-routes/$url/child/page",
+    pathname: "/reserved-routes/$url/child",
+    load: () => import("../../app/reserved-routes/$url/child/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/reserved-routes/$url/child/page").default }>,
   },
   {
     file: "../../app/response-handling/page",
@@ -372,6 +376,11 @@ export const testPages = [
     file: "../../app/static-encoding/100%25/page",
     pathname: "/static-encoding/100%25",
     load: () => import("../../app/static-encoding/100%25/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/static-encoding/100%25/page").default }>,
+  },
+  {
+    file: "../../app/static-encoding/%5Fa%2523b/page",
+    pathname: "/static-encoding/_a%2523b",
+    load: () => import("../../app/static-encoding/%5Fa%2523b/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/static-encoding/%5Fa%2523b/page").default }>,
   },
   {
     file: "../../app/static-encoding/a%20b/page",
@@ -397,5 +406,16 @@ export const testPages = [
     file: "../../app/static-encoding/a%3Fb/page",
     pathname: "/static-encoding/a%3Fb",
     load: () => import("../../app/static-encoding/a%3Fb/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/static-encoding/a%3Fb/page").default }>,
+  },
+  {
+    file: "../../app/(public)/users/page",
+    pathname: "/users",
+    queryType: undefined as unknown as import("../../app/(public)/users/page").Query,
+    load: () => import("../../app/(public)/users/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/(public)/users/page").default }>,
+  },
+  {
+    file: "../../app/(admin)/users/[id]/page",
+    pathname: "/users/[id]",
+    load: () => import("../../app/(admin)/users/[id]/page") as unknown as Promise<RpcTestPageModule & { default: typeof import("../../app/(admin)/users/[id]/page").default }>,
   },
 ] as const satisfies readonly RpcTestPage[];

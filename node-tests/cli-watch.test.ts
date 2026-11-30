@@ -6,6 +6,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { generateNextTypes, setupNextFixture } from "./next-fixture.ts";
+
 const cli = fileURLToPath(new URL("../packages/rpc4next-cli/dist/index.js", import.meta.url));
 
 void test("built CLI watches route changes under Node", { timeout: 40000 }, async () => {
@@ -17,6 +19,7 @@ void test("built CLI watches route changes under Node", { timeout: 40000 }, asyn
   fs.mkdirSync(routeDir, { recursive: true });
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(routePath, "export function GET() {}\n");
+  setupNextFixture(dir);
 
   const child = spawn(
     process.execPath,
@@ -62,6 +65,7 @@ void test("built CLI watches route changes under Node", { timeout: 40000 }, asyn
     const privateUsersDir = path.join(path.dirname(usersDir), "_users");
     const movedContractPath = path.join(privateUsersDir, "[id]", "route-contract.ts");
     fs.renameSync(usersDir, privateUsersDir);
+    generateNextTypes(dir);
     await waitFor(
       "moved private route cleanup",
       () => !fs.existsSync(movedContractPath) && !contains(outputPath, '"$post"'),
@@ -75,11 +79,13 @@ void test("built CLI watches route changes under Node", { timeout: 40000 }, asyn
     assert.equal(check.status, 0, `${check.stdout}\n${check.stderr}`);
 
     fs.renameSync(privateUsersDir, usersDir);
+    generateNextTypes(dir);
     await waitFor(
       "restored public route generation",
       () => contains(outputPath, '"$post"') && fs.existsSync(contractPath),
     );
     fs.rmSync(routePath);
+    generateNextTypes(dir);
     await waitFor(
       "deleted route cleanup",
       () => !fs.existsSync(contractPath) && !contains(outputPath, '"$post"'),

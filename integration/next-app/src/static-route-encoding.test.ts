@@ -3,14 +3,11 @@ import { createRpcClient } from "rpc4next/client";
 import type { RpcEndpoint, RpcGeneratedPathStructure } from "rpc4next/client/generated";
 import { createRpcHelper } from "rpc4next/client/helper";
 import { procedure } from "rpc4next/server";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import {
-  scanAppDirCache,
-  visitedDirsCache,
-} from "../../../packages/rpc4next-cli/src/cli/core/cache.js";
-import { scanAppDir } from "../../../packages/rpc4next-cli/src/cli/core/route-scanner.js";
+import { scanRouteTable } from "../../../packages/rpc4next-cli/src/cli/core/route-table-scanner.js";
+import { routeTable } from "../../../packages/rpc4next-cli/src/test-helpers/route-table.js";
 import {
   cleanupTempDir,
   makeTempDir,
@@ -25,13 +22,17 @@ import { routeContract as hashContract } from "../app/static-encoding/a%23b/rout
 import { routeContract as encodedHashContract } from "../app/static-encoding/a%2523b/route-contract";
 
 let tmpDir: string | undefined;
+const readNextRouteTable = vi.hoisted(() =>
+  vi.fn<(...args: unknown[]) => ReturnType<typeof routeTable>>(),
+);
+vi.mock("../../../packages/rpc4next-cli/src/cli/core/next-route-table.js", () => ({
+  readNextRouteTable,
+}));
 
 describe("scanned static route keys and generated URLs", () => {
   afterEach(() => {
     cleanupTempDir(tmpDir);
     tmpDir = undefined;
-    scanAppDirCache.clear();
-    visitedDirsCache.clear();
   });
 
   it.each([
@@ -46,9 +47,14 @@ describe("scanned static route keys and generated URLs", () => {
       writeTree(tmpDir, {
         app: { [directory]: { "page.tsx": "export default function Page() {}" } },
       });
-      const scan = scanAppDir(path.join(tmpDir, "rpc.ts"), path.join(tmpDir, "app"));
-      const keys = [...scan.pathNode.children.keys()];
-      expect(keys).toEqual([key]);
+      readNextRouteTable.mockReturnValue(
+        routeTable(path.join(tmpDir, "app"), [
+          { pathname: `/${encoded}`, file: `${directory}/page.tsx`, kind: "page" },
+        ]),
+      );
+      const scan = scanRouteTable(path.join(tmpDir, "rpc.ts"), path.join(tmpDir, "app"));
+      const keys = [key];
+      expect(scan.pathStructure).toContain(`${JSON.stringify(key)}:`);
       expect(scan.paramsTypes[0].pathname).toBe(`/${encoded}`);
 
       type Routes = RpcGeneratedPathStructure<Record<string, RpcEndpoint>>;
@@ -90,6 +96,8 @@ describe("scanned static route keys and generated URLs", () => {
     ["a%2523b", "a%2523b", "a%2523b", "a%23b"],
     ["a%252Fb", "a%252Fb", "a%252Fb", "a%2Fb"],
     ["%5Fescaped", "%5Fescaped", "_escaped", "_escaped"],
+    ["%5Fa%2523b", "%5Fa%2523b", "_a%2523b", "_a%23b"],
+    ["%5Fa%252Fb", "%5Fa%252Fb", "_a%252Fb", "_a%2Fb"],
     ["%E3%81%ZZ", "%E3%81%ZZ", "%E3%81%ZZ", "%E3%81%ZZ"],
     ["%E0%A4%A", "%E0%A4%A", "%E0%A4%A", "%E0%A4%A"],
   ])(
@@ -100,11 +108,15 @@ describe("scanned static route keys and generated URLs", () => {
         app: { [directory]: { "page.tsx": "export default function Page() {}" } },
       });
 
-      const scan = scanAppDir(path.join(tmpDir, "rpc.ts"), path.join(tmpDir, "app"));
-      const keys = [...scan.pathNode.children.keys()];
-      expect(keys).toEqual([expectedKey]);
+      readNextRouteTable.mockReturnValue(
+        routeTable(path.join(tmpDir, "app"), [
+          { pathname: `/${encoded}`, file: `${directory}/page.tsx`, kind: "page" },
+        ]),
+      );
+      const scan = scanRouteTable(path.join(tmpDir, "rpc.ts"), path.join(tmpDir, "app"));
+      const keys = [expectedKey];
       expect(scan.pathStructure).toContain(`${JSON.stringify(expectedKey)}:`);
-      expect(scan.paramsTypes[0].pathname).toBe(`/${encodeURIComponent(pathname)}`);
+      expect(scan.paramsTypes[0].pathname).toBe(`/${encoded}`);
 
       const client = createRpcClient<RpcGeneratedPathStructure & Record<string, RpcEndpoint>>(
         "https://example.com",

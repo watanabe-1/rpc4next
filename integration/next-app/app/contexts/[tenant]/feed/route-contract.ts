@@ -2,8 +2,10 @@
 
 import type { ProcedureRouteContract } from "rpc4next/server/generated";
 
-export type Params = { "tenant": string };
-export type RouteContract = ProcedureRouteContract<"/contexts/[tenant]/feed", Params>;
+export type UrlParams = { "tenant": string; };
+export type ContextParams = {};
+export type Params = UrlParams & ContextParams;
+export type RouteContract = ProcedureRouteContract<"/contexts/[tenant]/feed", UrlParams, ContextParams>;
 
 export const routeContract = {
   pathname: "/contexts/[tenant]/feed",

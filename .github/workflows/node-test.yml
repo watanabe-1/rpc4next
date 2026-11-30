@@ -23,7 +23,8 @@ jobs:
       matrix:
         os: [ubuntu-latest]
         node-version: [22, 24, aqua]
-        next-version: ["15.0.0", "from-package"]
+        # The metadata adapter supports the Next.js version pinned in package.json.
+        next-version: ["from-package"]
         include:
           - os: windows-latest
             node-version: aqua
@@ -44,19 +45,6 @@ jobs:
       - name: Install base dependencies
         shell: bash
         run: bun install --frozen-lockfile
-
-      - name: Install target Next.js version
-        shell: bash
-        env:
-          NEXT_VERSION: ${{ matrix.next-version }}
-        run: |
-          if [ "$NEXT_VERSION" = "from-package" ]; then
-            echo "Using next from package.json"
-          else
-            echo "Overwriting package.json to use next@$NEXT_VERSION"
-            rm -f bun.lockb bun.lock
-            bun add "next@$NEXT_VERSION"
-          fi
 
       - name: Print versions
         shell: bash

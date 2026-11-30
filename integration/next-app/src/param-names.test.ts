@@ -207,7 +207,7 @@ describe("generated parameter names across clients", () => {
       ____id: string[];
     }>();
     expectTypeOf(client.optional.two["_____%5F%5Fid"]().$url().params).toEqualTypeOf<{
-      __id: string[] | undefined;
+      __id?: string[];
     }>();
   });
 });

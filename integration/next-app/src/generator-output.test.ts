@@ -1,10 +1,18 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ROUTE_CONTRACT_GENERATED_MARKER } from "../../../packages/rpc4next-cli/src/cli/core/generate-path-structure.js";
 import { generate } from "../../../packages/rpc4next-cli/src/cli/generator.js";
+import { routeTable } from "../../../packages/rpc4next-cli/src/test-helpers/route-table.js";
+
+const readNextRouteTable = vi.hoisted(() =>
+  vi.fn<(...args: unknown[]) => ReturnType<typeof routeTable>>(),
+);
+vi.mock("../../../packages/rpc4next-cli/src/cli/core/next-route-table.js", () => ({
+  readNextRouteTable,
+}));
 
 const logger = {
   info: () => {},
@@ -50,6 +58,15 @@ describe("integration next-app generator output", () => {
       "utf8",
     );
 
+    readNextRouteTable.mockReturnValue(
+      routeTable(baseDir, [
+        {
+          pathname: "/cleanup-probe/[id]",
+          paramsType: '{ "id": string }',
+          file: "cleanup-probe/[id]/route.ts",
+        },
+      ]),
+    );
     generate({
       baseDir,
       outputPath,
@@ -60,10 +77,11 @@ describe("integration next-app generator output", () => {
     expect(fs.existsSync(contractPath)).toBe(true);
     expect(fs.readFileSync(contractPath, "utf8")).toContain(ROUTE_CONTRACT_GENERATED_MARKER);
     expect(fs.readFileSync(contractPath, "utf8")).toContain(
-      'ProcedureRouteContract<"/cleanup-probe/[id]", Params>',
+      'ProcedureRouteContract<"/cleanup-probe/[id]", UrlParams, ContextParams>',
     );
 
     fs.rmSync(routePath);
+    readNextRouteTable.mockReturnValue([]);
 
     generate({
       baseDir,

@@ -2,8 +2,10 @@
 
 import type { ProcedureRouteContract } from "rpc4next/server/generated";
 
-export type Params = { "itemId": string };
-export type RouteContract = ProcedureRouteContract<"/api/next-native/[itemId]", Params>;
+export type UrlParams = { "itemId": string; };
+export type ContextParams = {};
+export type Params = UrlParams & ContextParams;
+export type RouteContract = ProcedureRouteContract<"/api/next-native/[itemId]", UrlParams, ContextParams>;
 
 export const routeContract = {
   pathname: "/api/next-native/[itemId]",

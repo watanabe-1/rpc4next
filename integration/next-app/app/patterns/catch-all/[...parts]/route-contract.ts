@@ -2,8 +2,10 @@
 
 import type { ProcedureRouteContract } from "rpc4next/server/generated";
 
-export type Params = { "parts": string[] };
-export type RouteContract = ProcedureRouteContract<"/patterns/catch-all/[...parts]", Params>;
+export type UrlParams = { "parts": string[]; };
+export type ContextParams = {};
+export type Params = UrlParams & ContextParams;
+export type RouteContract = ProcedureRouteContract<"/patterns/catch-all/[...parts]", UrlParams, ContextParams>;
 
 export const routeContract = {
   pathname: "/patterns/catch-all/[...parts]",

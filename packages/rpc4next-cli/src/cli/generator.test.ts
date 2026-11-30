@@ -2,19 +2,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { routeTable } from "../test-helpers/route-table.js";
 import { cleanupTempDir, makeTempDir, writeTree } from "../test-helpers/tmp-dir.js";
 import { SUCCESS_INDENT_LEVEL, SUCCESS_PAD_LENGTH, SUCCESS_SEPARATOR } from "./constants.js";
-import {
-  clearScanCaches,
-  clearScanAppDirCacheAbove,
-  clearVisitedDirsCacheAbove,
-  scanAppDirCache,
-  visitedDirsCache,
-} from "./core/cache.js";
 import * as generatePathStructure from "./core/generate-path-structure.js";
 import { ROUTE_CONTRACT_GENERATED_MARKER } from "./core/generate-path-structure.js";
 import { checkGenerated, generate } from "./generator.js";
 import { padMessage } from "./logger.js";
+
+const readNextRouteTable = vi.hoisted(() =>
+  vi.fn<(...args: unknown[]) => ReturnType<typeof routeTable>>(),
+);
+vi.mock("./core/next-route-table.js", () => ({ readNextRouteTable }));
 
 describe("generate", () => {
   const logger = {
@@ -32,8 +31,6 @@ describe("generate", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.clearAllMocks();
-    scanAppDirCache.clear();
-    visitedDirsCache.clear();
   });
 
   it("warns in generation and check, including cached watch scans", () => {
@@ -44,6 +41,9 @@ describe("generate", () => {
     try {
       writeTree(tmpDir, { app: { api: { "route.ts": "export * from './handlers';" } }, src: {} });
       const options = { baseDir: appDir, outputPath: output, paramsFileName: null, logger };
+      readNextRouteTable.mockReturnValue(
+        routeTable(appDir, [{ pathname: "/api", file: "api/route.ts" }]),
+      );
       generate({ ...options, preserveCache: true });
       expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("./handlers"));
       logger.warn.mockClear();
@@ -76,6 +76,7 @@ describe("generate", () => {
         src: { generated: {} },
       });
 
+      readNextRouteTable.mockReturnValue(routeTable(appDir, [{ pathname: "/", file: "route.ts" }]));
       generate({ baseDir: appDir, outputPath: output, paramsFileName: null, logger });
 
       const generated = fs.readFileSync(output, "utf8");
@@ -86,87 +87,6 @@ describe("generate", () => {
     } finally {
       cleanupTempDir(tmpDir);
     }
-  });
-
-  it("clears scan caches after non-watch generation", () => {
-    vi.spyOn(generatePathStructure, "generatePathStructure").mockReturnValue({
-      pathStructure: `${ROUTE_CONTRACT_GENERATED_MARKER}\ngenerated-type-content`,
-      paramsTypes: [],
-    });
-    vi.spyOn(fs, "existsSync").mockReturnValue(false);
-    vi.spyOn(fs, "writeFileSync").mockImplementation(() => {});
-
-    visitedDirsCache.set("/cached/app", true);
-    scanAppDirCache.set("cached-scan", {
-      pathStructure: "cached",
-      pathNode: { typeFragments: [], children: new Map() },
-      imports: [],
-      paramsTypes: [],
-    });
-
-    generate({
-      baseDir,
-      outputPath,
-      paramsFileName: null,
-      logger,
-    });
-
-    expect(visitedDirsCache.size).toBe(0);
-    expect(scanAppDirCache.size).toBe(0);
-  });
-
-  it("preserves scan caches during watch generation", () => {
-    vi.spyOn(generatePathStructure, "generatePathStructure").mockReturnValue({
-      pathStructure: `${ROUTE_CONTRACT_GENERATED_MARKER}\ngenerated-type-content`,
-      paramsTypes: [],
-    });
-    vi.spyOn(fs, "existsSync").mockReturnValue(false);
-    vi.spyOn(fs, "writeFileSync").mockImplementation(() => {});
-
-    visitedDirsCache.set("/cached/app", true);
-    scanAppDirCache.set("cached-scan", {
-      pathStructure: "cached",
-      pathNode: { typeFragments: [], children: new Map() },
-      imports: [],
-      paramsTypes: [],
-    });
-
-    generate({
-      baseDir,
-      outputPath,
-      paramsFileName: null,
-      logger,
-      preserveCache: true,
-    });
-
-    expect(visitedDirsCache.size).toBe(1);
-    expect(scanAppDirCache.size).toBe(1);
-  });
-
-  it("clears scan caches when non-watch generation throws", () => {
-    vi.spyOn(generatePathStructure, "generatePathStructure").mockImplementation(() => {
-      throw new Error("scan failed");
-    });
-
-    visitedDirsCache.set("/cached/app", true);
-    scanAppDirCache.set("cached-scan", {
-      pathStructure: "cached",
-      pathNode: { typeFragments: [], children: new Map() },
-      imports: [],
-      paramsTypes: [],
-    });
-
-    expect(() =>
-      generate({
-        baseDir,
-        outputPath,
-        paramsFileName: null,
-        logger,
-      }),
-    ).toThrow("scan failed");
-
-    expect(visitedDirsCache.size).toBe(0);
-    expect(scanAppDirCache.size).toBe(0);
   });
 
   it("writes the output file when it does not exist", () => {
@@ -593,17 +513,21 @@ describe("generate", () => {
         paramsFileName: contractName,
         logger,
       };
+      readNextRouteTable.mockReturnValue(
+        routeTable(
+          appDir,
+          ["users", "keep"].map((name) => ({ pathname: `/${name}`, file: `${name}/route.ts` })),
+        ),
+      );
       generate({ ...options, preserveCache: true });
       expect(fs.existsSync(path.join(oldDir, contractName))).toBe(true);
       fs.mkdirSync(path.dirname(movedDir), { recursive: true });
       fs.renameSync(oldDir, movedDir);
       if (removeRoute) fs.rmSync(path.join(movedDir, "route.ts"));
 
-      for (const dirPath of [oldDir, movedDir]) {
-        const endpointPath = path.join(dirPath, "route.ts");
-        clearVisitedDirsCacheAbove(endpointPath);
-        clearScanAppDirCacheAbove(endpointPath);
-      }
+      readNextRouteTable.mockReturnValue(
+        routeTable(appDir, [{ pathname: "/keep", file: "keep/route.ts" }]),
+      );
       generate({ ...options, preserveCache: true });
 
       expect(fs.existsSync(path.join(movedDir, contractName))).toBe(false);
@@ -621,7 +545,6 @@ describe("generate", () => {
       // checkGenerated clears scan caches, so run it only after testing the warm generation.
       expect(checkGenerated(options)).toBe(true);
     } finally {
-      clearScanCaches();
       cleanupTempDir(tmpDir);
     }
   });
@@ -645,6 +568,9 @@ describe("generate", () => {
         paramsFileName: contractName,
         logger,
       };
+      readNextRouteTable.mockReturnValue(
+        routeTable(appDir, [{ pathname: "/current", file: "current/route.ts" }]),
+      );
       generate(options);
       writeTree(tmpDir, {
         app: {
@@ -802,8 +728,6 @@ describe("checkGenerated", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.clearAllMocks();
-    scanAppDirCache.clear();
-    visitedDirsCache.clear();
   });
 
   it("returns true when generated files are current without writing", () => {

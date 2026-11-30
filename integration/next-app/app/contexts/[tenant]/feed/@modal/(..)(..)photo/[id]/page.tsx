@@ -3,6 +3,10 @@ import { z } from "zod";
 
 import { routeContract } from "./route-contract";
 
+export interface RpcContextParams {
+  tenant: string;
+}
+
 export default procedure
   .forRoute(routeContract)
   .params(z.object({ tenant: z.string(), id: z.string() }))

@@ -117,12 +117,15 @@ export type ProcedureRouteParams = Record<string, string | string[] | undefined>
 export type ProcedureRouteContract<
   TPathname extends string = string,
   TParams extends ProcedureRouteParams = ProcedureRouteParams,
+  TContextParams extends { [K in keyof TContextParams]: ProcedureRouteParams[string] } = {},
 > = {
   readonly pathname: TPathname;
-  readonly params: TParams;
+  readonly params: TParams & { [K in keyof TContextParams]: TContextParams[K] };
   readonly [procedureRouteContractBrand]: {
     readonly pathname: TPathname;
-    readonly params: TParams;
+    readonly params: TParams & { [K in keyof TContextParams]: TContextParams[K] };
+    readonly urlParams?: TParams;
+    readonly contextParams?: TContextParams;
   };
 };
 

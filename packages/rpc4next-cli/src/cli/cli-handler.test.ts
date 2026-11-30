@@ -390,7 +390,7 @@ describe("handleCli", () => {
     );
   });
 
-  it("should not throw even if generate fails during watch mode", () => {
+  it("reports generation failure to the watcher so it can retry", () => {
     const options: CliOptions = { paramsFile: "params.json", watch: true };
     const error = new Error("watch failure");
     vi.mocked(generatorModule.generate).mockImplementation(() => {
@@ -403,7 +403,7 @@ describe("handleCli", () => {
 
     const mockedSetupWatcher = vi.mocked(watcherModule.setupWatcher);
     const callback = mockedSetupWatcher.mock.calls[0][1];
-    void callback();
+    expect(() => callback()).toThrow("RPC generation failed");
 
     expect(logger.error).toHaveBeenCalledWith("Failed to generate: watch failure");
   });

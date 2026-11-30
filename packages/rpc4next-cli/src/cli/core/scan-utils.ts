@@ -180,11 +180,13 @@ const hasRouteExport = (exports: ReadonlySet<string>, httpMethod: HttpMethod) =>
 export const scanEndpointFile = (
   outputFile: string,
   inputFile: string,
+  kind?: "page" | "handler",
 ): {
   page?: PageScanDefinition;
   query?: QueryScanDefinition;
   routes: ScanDefinition<HttpMethod>[];
   wildcardExports: string[];
+  contextParams?: true;
 } => {
   const fileContents = fs.readFileSync(inputFile, "utf8");
 
@@ -195,7 +197,15 @@ export const scanEndpointFile = (
     );
   }
   const queryExport = findQueryExport(result.program.body);
-  const page = isPageFile(inputFile)
+  const pageFile = kind ? kind === "page" : isPageFile(inputFile);
+  const contextParams = result.program.body.some(
+    (statement) =>
+      statement.type === "ExportNamedDeclaration" &&
+      (statement.declaration?.type === "TSTypeAliasDeclaration" ||
+        statement.declaration?.type === "TSInterfaceDeclaration") &&
+      statement.declaration.id.name === "RpcContextParams",
+  );
+  const page = pageFile
     ? (() => {
         const relativeImportPath = createRelativeImportPath(outputFile, inputFile);
         const importAlias = createImportAlias(relativeImportPath, "Page");
@@ -225,10 +235,11 @@ export const scanEndpointFile = (
   );
 
   return {
+    ...(contextParams ? { contextParams: true as const } : {}),
     ...(page ? { page } : {}),
     ...(query ? { query } : {}),
     routes,
-    wildcardExports: isPageFile(inputFile)
+    wildcardExports: pageFile
       ? []
       : result.program.body.flatMap((statement) =>
           statement.type === "ExportAllDeclaration" &&

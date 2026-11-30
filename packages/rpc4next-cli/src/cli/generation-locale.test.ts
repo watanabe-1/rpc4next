@@ -2,15 +2,20 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { routeTable } from "../test-helpers/route-table.js";
 import { cleanupTempDir, makeTempDir, writeTree } from "../test-helpers/tmp-dir.js";
-import { clearScanCaches } from "./core/cache.js";
-import { scanAppDir } from "./core/route-scanner.js";
+import { scanRouteTable } from "./core/route-table-scanner.js";
 import { checkGenerated, generate } from "./generator.js";
+
+const readNextRouteTable = vi.hoisted(() =>
+  vi.fn<(...args: unknown[]) => ReturnType<typeof routeTable>>(),
+);
+vi.mock("./core/next-route-table.js", () => ({ readNextRouteTable }));
 
 describe("locale-independent generation", () => {
   let tmpDir: string;
   const segments = ["ä", "item2", "z", "item10", "[id]"];
-  const expectedPathnames = ["/[id]", "/item10", "/item2", "/z", "/%C3%A4"];
+  const expectedPathnames = ["/%C3%A4", "/[id]", "/item10", "/item2", "/z"];
   const logger = {
     info: vi.fn<(...args: unknown[]) => void>(),
     success: vi.fn<(...args: unknown[]) => void>(),
@@ -18,7 +23,6 @@ describe("locale-independent generation", () => {
   };
 
   beforeEach(() => {
-    clearScanCaches();
     vi.clearAllMocks();
     tmpDir = makeTempDir();
     const endpoint = {
@@ -26,16 +30,28 @@ describe("locale-independent generation", () => {
       "page.tsx": "export type Query = { q: string }; export default function Page() {}",
     };
     writeTree(tmpDir, { app: Object.fromEntries(segments.map((name) => [name, endpoint])) });
+    readNextRouteTable.mockReturnValue(
+      routeTable(
+        path.join(tmpDir, "app"),
+        segments.flatMap((segment) =>
+          ["page", "handler"].map((kind) => ({
+            pathname: segment === "[id]" ? "/[id]" : `/${encodeURIComponent(segment)}`,
+            paramsType: segment === "[id]" ? '{ "id": string }' : "{}",
+            file: `${segment}/${kind === "page" ? "page.tsx" : "route.ts"}`,
+            kind: kind as "page" | "handler",
+          })),
+        ),
+      ),
+    );
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    clearScanCaches();
     cleanupTempDir(tmpDir);
   });
 
   it("orders scanned routes and pages by UTF-16 code units", () => {
-    const result = scanAppDir(path.join(tmpDir, "rpc.ts"), path.join(tmpDir, "app"));
+    const result = scanRouteTable(path.join(tmpDir, "rpc.ts"), path.join(tmpDir, "app"));
 
     expect(result.routeManifests?.map(({ pathname }) => pathname)).toEqual(expectedPathnames);
     expect(result.pageManifests?.map(({ pathname }) => pathname)).toEqual(expectedPathnames);
@@ -73,7 +89,6 @@ describe("locale-independent generation", () => {
 
     generate(options);
     const englishOutput = readGenerated();
-    clearScanCaches();
     defaultLocale = "sv-SE";
 
     const writeSpy = vi.spyOn(fs, "writeFileSync");

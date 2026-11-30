@@ -208,7 +208,7 @@ export const handleCli = (
       resolvedBaseDir,
       () => {
         // Watch mode keeps scan caches warm and invalidates changed paths in the watcher.
-        handleGenerateSafely(
+        const code = handleGenerateSafely(
           resolvedBaseDir,
           resolvedOutputPath,
           paramsFileName,
@@ -216,6 +216,8 @@ export const handleCli = (
           logger,
           true,
         );
+        if (code !== EXIT_SUCCESS)
+          throw new Error("RPC generation failed; waiting for valid source and metadata.");
       },
       logger,
     );

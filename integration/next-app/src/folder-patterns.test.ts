@@ -60,9 +60,9 @@ describe("integration next-app folder pattern coverage", () => {
     });
   });
 
-  it("encodes generated route contract static segments independently", () => {
+  it("preserves Next.js route spelling in generated contracts", () => {
     expect(escapedRouteContract.pathname).toBe("/patterns/_escaped");
-    expect(malformedRouteContract.pathname).toBe("/patterns/%25E3%2581%25ZZ");
+    expect(malformedRouteContract.pathname).toBe("/patterns/%E3%81%ZZ");
   });
 
   it("excludes intercepting route variants from the generated client", () => {
