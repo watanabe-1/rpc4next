@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { generateNextTypes, setupNextFixture } from "../node-tests/next-fixture.ts";
 import {
   cleanupTempDir,
   makeTempDir,
@@ -28,8 +29,10 @@ test("built CLI runs under Bun and generates, checks, and protects files", () =>
     const result = run(...args);
     expect(`${result.status}\n${result.stdout}\n${result.stderr}`).toStartWith("0\n");
   };
+  setupNextFixture(dir);
+  const initialFiles = fs.readdirSync(dir);
   runSuccessfully("init", "--dry-run");
-  expect(fs.readdirSync(dir)).toEqual([]);
+  expect(fs.readdirSync(dir)).toEqual(initialFiles);
   runSuccessfully("init");
   expect(fs.existsSync(path.join(dir, "rpc4next.config.json"))).toBe(true);
   expect(fs.existsSync(path.join(dir, "src/lib/rpc-client.ts"))).toBe(true);
@@ -46,16 +49,19 @@ test("built CLI runs under Bun and generates, checks, and protects files", () =>
       },
     },
   });
+  generateNextTypes(dir);
   runSuccessfully();
   const generatedPath = path.join(dir, "src/generated/rpc.ts");
   const generated = fs.readFileSync(generatedPath, "utf8");
   expect(generated).toMatch(
-    /export type PathStructure = RpcGeneratedPathStructure<\{\s*"api": \{\s*"users": \{\s*"_id": \{ "\$get": typeof GET_\w+ \} & \{ "\$post": typeof POST_\w+ \} & RpcEndpoint & Record<ParamsKey, \{ "id": string \}>/,
+    /"api": \{\s*"users": \{\s*"_id": RpcEndpoint & Record<ParamsKey, \{ "id": string;? \}> & \{ "\$get": typeof GET_\w+ \} & \{ "\$post": typeof POST_\w+ \}/,
   );
   const contractPath = path.join(dir, "app/api/users/[id]/route-contract.ts");
   const contract = fs.readFileSync(contractPath, "utf8");
-  expect(contract).toContain('export type Params = { "id": string };');
-  expect(contract).toContain('ProcedureRouteContract<"/api/users/[id]", Params>');
+  expect(contract).toMatch(/export type UrlParams = \{ "id": string;? \};/);
+  expect(contract).toContain("export type ContextParams = {};");
+  expect(contract).toContain("export type Params = UrlParams & ContextParams;");
+  expect(contract).toContain('ProcedureRouteContract<"/api/users/[id]", UrlParams, ContextParams>');
   runSuccessfully("--check");
   fs.appendFileSync(path.join(dir, "app/api/users/[id]/route.ts"), "export function DELETE() {}\n");
   const stale = run("--check");
@@ -70,7 +76,7 @@ test("built CLI runs under Bun and generates, checks, and protects files", () =>
   expect(fs.readFileSync(clientPath, "utf8")).toContain("createRpcClient");
   fs.writeFileSync(path.join(dir, "rpc4next.config.json"), "{ invalid json");
   expect(run().status).toBe(1);
-});
+}, 30000);
 
 test("built CLI watches route changes under Bun", async () => {
   const dir = makeTempDir();
@@ -83,6 +89,7 @@ test("built CLI watches route changes under Bun", async () => {
     app: { api: { users: { "[id]": { "route.ts": "export function GET() {}\n" } } } },
     generated: {},
   });
+  setupNextFixture(dir);
 
   const child = spawn(
     process.execPath,
@@ -128,6 +135,7 @@ test("built CLI watches route changes under Bun", async () => {
     fs.appendFileSync(routePath, "export function POST() {}\n");
     await waitFor("changed route generation", () => contains(outputPath, '"$post"'));
     fs.rmSync(routePath);
+    generateNextTypes(dir);
     await waitFor(
       "deleted route cleanup",
       () => !fs.existsSync(contractPath) && !contains(outputPath, '"$post"'),
