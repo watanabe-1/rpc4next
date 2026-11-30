@@ -133,8 +133,12 @@ export const readNextRouteTable = (baseDir: string): NextRouteEntry[] => {
   const version: unknown = JSON.parse(
     fs.readFileSync(require.resolve("next/package.json"), "utf8"),
   ).version;
-  if (version !== "16.4.6")
-    fail(`Unsupported Next.js version ${String(version)}; supported: 16.4.6.`);
+  const parsedVersion =
+    typeof version === "string"
+      ? /^16\.(0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(version)
+      : null;
+  if (!parsedVersion || parsedVersion[0] !== version || Number(parsedVersion[1]) < 3)
+    fail(`Unsupported Next.js version ${String(version)}; supported: ^16.3.0.`);
   const typesDir = nextTypesDirectory(baseDir);
   const revision = metadataRevision(baseDir);
   const routesFile = path.join(typesDir, "routes.d.ts");
