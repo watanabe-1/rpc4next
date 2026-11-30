@@ -21,8 +21,8 @@ import {
 } from "./generate-path-structure.js";
 
 const scanAppDir = vi.hoisted(() => vi.fn<(...args: unknown[]) => unknown>());
-vi.mock("./route-scanner.js", () => ({
-  scanAppDir,
+vi.mock("./route-table-scanner.js", () => ({
+  scanRouteTable: scanAppDir,
 }));
 
 vi.mock("./type-utils.js", () => ({
@@ -65,6 +65,7 @@ describe("generatePathStructure", () => {
       paramsTypes: [
         {
           paramsType: '{ "hoge": string }',
+          contextParamsType: "{}",
           dirPath: path.join(tmpDir, "[hoge]", "bar"),
           pathname: "/demo/[hoge]/bar",
         },
@@ -93,8 +94,10 @@ describe("generatePathStructure", () => {
           "",
           `import type { ProcedureRouteContract } from "${RPC4NEXT_SERVER_GENERATED_IMPORT_PATH}";`,
           "",
-          'export type Params = { "hoge": string };',
-          'export type RouteContract = ProcedureRouteContract<"/demo/[hoge]/bar", Params>;',
+          'export type UrlParams = { "hoge": string };',
+          "export type ContextParams = {};",
+          "export type Params = UrlParams & ContextParams;",
+          'export type RouteContract = ProcedureRouteContract<"/demo/[hoge]/bar", UrlParams, ContextParams>;',
           "",
           "export const routeContract = {",
           '  pathname: "/demo/[hoge]/bar",',
@@ -175,6 +178,7 @@ describe("generatePathStructure", () => {
       paramsTypes: [
         {
           paramsType: "{}",
+          contextParamsType: "{}",
           dirPath: path.join(tmpDir, "%22quoted"),
           pathname: '/"quoted',
         },
@@ -187,7 +191,7 @@ describe("generatePathStructure", () => {
     );
 
     expect(paramsTypes[0].paramsType).toContain(
-      'export type RouteContract = ProcedureRouteContract<"/\\"quoted", Params>;',
+      'export type RouteContract = ProcedureRouteContract<"/\\"quoted", UrlParams, ContextParams>;',
     );
     expect(paramsTypes[0].paramsType).toContain('  pathname: "/\\"quoted",');
   });

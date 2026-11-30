@@ -109,6 +109,11 @@ version on Windows. The built CLI has been verified locally on Windows with Bun
 1.1.0, 1.2.0, 1.3.9, and 1.4.4. Linux CI results are pending. These CLI checks do not establish support for running the
 Next.js server on Bun.
 
+The CLI currently supports Next.js **16.4.6**. Before initialization, run
+`next typegen` in the Next.js project. Standalone generation and CI must use
+`next typegen && rpc4next && tsc --noEmit`. A full production build is unnecessary.
+The runtime package's peer range is independent of the CLI metadata adapter.
+
 `rpc4next init` creates:
 
 - `rpc4next.config.json`
@@ -793,6 +798,47 @@ For page procedures, validation failures do not produce JSON error envelopes.
 They flow through page rendering instead. Use
 `createPageProcedure({ onError, onValidationError })` when you want shared
 validation UI for pages, or keep using `onError` for the generic fallback.
+
+### Migrating to Next.js route metadata
+
+The CLI reads `routes.d.ts` and `validator.ts` from Next.js output instead of
+interpreting App Router folders. Unsupported Next.js versions, output formats,
+and entries without TypeScript source mappings fail generation; there is no
+legacy scanner fallback. JavaScript handlers and metadata-only routes without
+validator mappings are currently unsupported.
+
+The active types directory is resolved from `next-env.d.ts`. Set `nextTypesDir`
+in `rpc4next.config.json` to explicitly select a directory containing both files.
+This supports custom `distDir` and development output directories. Run typegen
+before each standalone generation or check; existing output alone can be stale.
+
+If multiple page sources share a URL, configure `pageSources` with the URL as its
+key and the chosen source path relative to `baseDir` as its value. For example:
+`"pageSources": { "/photo/[id]": "photo/[id]/page.tsx" }`.
+The chosen source supplies the fluent client's Query contract. Other source
+associations remain in the server-only test manifest; use the page-file test
+client to render an individual variant. Pathname-based test rendering continues
+to reject ambiguous dispatch. Query contracts are never merged automatically.
+
+Generated contracts expose `UrlParams` exactly as Next emits them, including
+optional catch-all properties such as `{ parts?: string[] }`. A page that needs
+extra interception context must explicitly export `type RpcContextParams` (or an
+interface) from its source. Generated `ContextParams` references that declaration,
+and `Params` combines it with `UrlParams` for page input validation. For example,
+`export type RpcContextParams = { tenant: string }` retains a parent tenant while
+the target URL only contains `[id]`. Context is never inferred from folders or
+added to client URL parameters.
+
+Run `rpc4next --watch` alongside `next dev`. The watcher consumes the active dev
+output and does not start another typegen process. It waits for metadata, retries
+incomplete updates, monitors source-only HTTP export changes, and retains the
+last generated files while input is invalid. Next 16.4.6's root-params declaration
+is used as an end-of-update marker, with timestamp order, stable reads and source
+topology checks. These checks do not provide a shared transactional generation
+identifier; the Next.js output format remains an explicit compatibility boundary.
+
+Rewrites and redirects do not become RPC endpoints. Keep `basePath` in the client
+base URL exactly once, as described below; generated route paths do not add it.
 
 ### `rpc4next init` Layout
 

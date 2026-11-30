@@ -33,6 +33,7 @@ test.describe("integration next-app e2e", () => {
     ["日本語", "%E6%97%A5%E6%9C%AC%E8%AA%9E", "unicode"],
     ["a/b", "a%2Fb", "slash"],
     ["a%2523b", "a%2523b", "encoded-hash"],
+    ["%5Fa%2523b", "_a%2523b", "underscore-encoded-hash"],
   ] as const) {
     test(`generated static URL reaches the ${label} page`, async ({ page }) => {
       const client = createRpcClient<PathStructure>("http://127.0.0.1:3100");

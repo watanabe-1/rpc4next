@@ -2,8 +2,10 @@
 
 import type { ProcedureRouteContract } from "rpc4next/server/generated";
 
-export type Params = { "category": string; "item": string; };
-export type RouteContract = ProcedureRouteContract<"/patterns/dynamic/[category]/[item]", Params>;
+export type UrlParams = { "category": string; "item": string; };
+export type ContextParams = {};
+export type Params = UrlParams & ContextParams;
+export type RouteContract = ProcedureRouteContract<"/patterns/dynamic/[category]/[item]", UrlParams, ContextParams>;
 
 export const routeContract = {
   pathname: "/patterns/dynamic/[category]/[item]",

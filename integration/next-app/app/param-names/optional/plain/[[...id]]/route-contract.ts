@@ -2,8 +2,10 @@
 
 import type { ProcedureRouteContract } from "rpc4next/server/generated";
 
-export type Params = { "id": string[] | undefined };
-export type RouteContract = ProcedureRouteContract<"/param-names/optional/plain/[[...id]]", Params>;
+export type UrlParams = { "id"?: string[]; };
+export type ContextParams = {};
+export type Params = UrlParams & ContextParams;
+export type RouteContract = ProcedureRouteContract<"/param-names/optional/plain/[[...id]]", UrlParams, ContextParams>;
 
 export const routeContract = {
   pathname: "/param-names/optional/plain/[[...id]]",

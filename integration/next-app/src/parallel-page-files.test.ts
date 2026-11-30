@@ -29,11 +29,12 @@ const checkPageTypes = () => {
     .page("../../app/patterns/catch-all/[...parts]/page")
     // @ts-expect-error Catch-all parameters must contain at least one value.
     .$render({ params: { parts: [] } });
+  // @ts-expect-error The configured team source does not accept analytics query keys.
   client.patterns.parallel.shared.$url({ query: { team: "members", period: "month" } });
-  // @ts-expect-error Both pages' query contracts apply to the shared URL.
   client.patterns.parallel.shared.$url({ query: { team: "members" } });
-  // @ts-expect-error The two view values cannot both be satisfied.
   client.patterns.parallel.conflict.$url({ query: { view: "team" } });
+  // @ts-expect-error The configured source accepts only the team variant.
+  client.patterns.parallel.conflict.$url({ query: { view: "analytics" } });
   expectTypeOf(team.$render({ query: { team: "members" } })).toEqualTypeOf<
     Promise<React.JSX.Element>
   >();
@@ -67,7 +68,7 @@ describe("parallel page file tests", () => {
   it("rejects ambiguous pathname dispatch", async () => {
     const pages = createRpcTestPageClient<PathStructure>(testPages);
     await expect(
-      pages.patterns.parallel.shared.$render({ url: { query: { team: "x", period: "y" } } }),
+      pages.patterns.parallel.shared.$render({ url: { query: { team: "x" } } }),
     ).rejects.toThrow("Multiple rpc4next test pages matched");
   });
 });

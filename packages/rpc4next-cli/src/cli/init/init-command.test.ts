@@ -3,10 +3,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { routeTable } from "../../test-helpers/route-table.js";
 import { cleanupTempDir, makeTempDir, writeTree } from "../../test-helpers/tmp-dir.js";
 import { ROUTE_CONTRACT_GENERATED_MARKER } from "../core/generate-path-structure.js";
 import { handleInitCommand } from "./init-command.js";
 import { INIT_TEMPLATE_FILES } from "./templates.js";
+
+const readNextRouteTable = vi.hoisted(() =>
+  vi.fn<(...args: unknown[]) => ReturnType<typeof routeTable>>(),
+);
+vi.mock("../core/next-route-table.js", () => ({ readNextRouteTable }));
 
 describe("handleInitCommand", () => {
   const originalCwd = process.cwd();
@@ -19,6 +25,7 @@ describe("handleInitCommand", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    readNextRouteTable.mockReturnValue([]);
     tmpDir = makeTempDir();
     process.chdir(tmpDir);
   });
@@ -163,6 +170,12 @@ describe("handleInitCommand", () => {
         },
       });
       const before = findPagesDir(process.cwd()).appDir;
+      readNextRouteTable.mockReturnValue(
+        routeTable(process.cwd(), [
+          { pathname: "/", file: "src/app/page.tsx", kind: "page" },
+          { pathname: "/api/ping", file: "src/app/api/ping/route.ts" },
+        ]),
+      );
 
       expect(handleInitCommand(options, logger)).toBe(0);
       expect(findPagesDir(process.cwd()).appDir).toBe(before);
@@ -208,6 +221,9 @@ describe("handleInitCommand", () => {
   });
 
   it.each([{}, { force: true }])("uses existing custom generation settings with %j", (options) => {
+    readNextRouteTable.mockReturnValue(
+      routeTable(process.cwd(), [{ pathname: "/api", file: "src/app/api/route.ts" }]),
+    );
     const config = JSON.stringify({
       baseDir: "./src/app",
       outputPath: "types/api.ts",
@@ -260,6 +276,9 @@ describe("handleInitCommand", () => {
   );
 
   it("preserves omission of paramsFile in existing config", () => {
+    readNextRouteTable.mockReturnValue(
+      routeTable(process.cwd(), [{ pathname: "/api", file: "src/app/api/route.ts" }]),
+    );
     const config = '{"baseDir":"src/app","outputPath":"types/api.ts"}';
     writeTree(process.cwd(), {
       "rpc4next.config.json": config,
@@ -348,6 +367,9 @@ describe("handleInitCommand", () => {
         { outputPath: "src/lib" },
         { outputPath: "types/api.ts", testManifestOutputPath: "types/api.ts/nested.ts" },
       ])("rejects invalid targets without any writes: %j", (settings) => {
+        readNextRouteTable.mockReturnValue(
+          routeTable(process.cwd(), [{ pathname: "/api", file: "src/app/api/route.ts" }]),
+        );
         writeTree(process.cwd(), {
           "rpc4next.config.json": JSON.stringify({ baseDir: "src/app", ...settings }),
           blocked: "existing file\n",

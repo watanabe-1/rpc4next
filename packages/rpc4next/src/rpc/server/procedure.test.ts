@@ -917,6 +917,28 @@ describe("procedure builder type definitions", () => {
     expect(true).toBe(true);
   });
 
+  it("accepts interface context params while requiring their validated fields", () => {
+    interface SourceContext {
+      tenant: string;
+    }
+    const contract = { pathname: "/photo/[id]", params: {} } as ProcedureRouteContract<
+      "/photo/[id]",
+      { id: string },
+      SourceContext
+    >;
+    const bound = procedure.forRoute(contract);
+    bound.params(z.object({ id: z.string(), tenant: z.string() })).handle(({ params }) => {
+      expectTypeOf(params).toEqualTypeOf<{ id: string; tenant: string }>();
+
+      return { body: params };
+    });
+    // @ts-expect-error The source context is part of the bound page input contract.
+    bound.params(z.object({ id: z.string() }));
+    // @ts-expect-error Context fields must still be strings, string arrays, or undefined.
+    type InvalidContext = ProcedureRouteContract<"/", {}, { tenant: number }>;
+    expectTypeOf<InvalidContext>().toExtend<{ pathname: "/" }>();
+  });
+
   it("keeps middleware reuse focused on immutable builder composition", () => {
     const guardedBaseProcedure = procedure.use(() => undefined);
 

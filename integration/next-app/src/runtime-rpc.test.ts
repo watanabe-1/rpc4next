@@ -1,5 +1,9 @@
 import { createRpcClient } from "rpc4next/client";
-import { createRpcTestClient, createRpcTestPageClient } from "rpc4next/client/test";
+import {
+  createRpcTestClient,
+  createRpcTestPageClient,
+  createRpcTestPageFileClient,
+} from "rpc4next/client/test";
 import { describe, expect, it } from "vitest";
 
 import type { PathStructure } from "./generated/rpc";
@@ -487,8 +491,10 @@ describe("integration next-app generated PathStructure runtime behavior", () => 
       ).resolves.toBe("page-helper-error");
     });
 
-    it("renders generated dynamic pages through the generated path chain", async () => {
-      const result = await pageClient.photo._id("photo-1").$render();
+    it("renders a selected dynamic page when multiple sources share its URL", async () => {
+      const result = await createRpcTestPageFileClient(testPages)
+        .page("../../app/photo/[id]/page")
+        .$render({ params: { id: "photo-1" } });
 
       expect(result).toMatchObject({
         props: {

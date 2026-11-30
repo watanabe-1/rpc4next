@@ -2,8 +2,10 @@
 
 import type { ProcedureRouteContract } from "rpc4next/server/generated";
 
-export type Params = {};
-export type RouteContract = ProcedureRouteContract<"/api/procedure-response-redirect", Params>;
+export type UrlParams = {};
+export type ContextParams = {};
+export type Params = UrlParams & ContextParams;
+export type RouteContract = ProcedureRouteContract<"/api/procedure-response-redirect", UrlParams, ContextParams>;
 
 export const routeContract = {
   pathname: "/api/procedure-response-redirect",

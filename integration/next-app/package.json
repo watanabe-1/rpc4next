@@ -11,9 +11,9 @@
     "e2e": "bun run generate:rpc && bun --bun playwright test",
     "e2e:base-path": "bun --bun playwright test --config playwright.base-path.config.ts",
     "typecheck": "bun run generate:rpc && bun --bun tsc --noEmit",
-    "generate:rpc": "bun --bun ../../packages/rpc4next-cli/src/cli/index.ts",
+    "generate:rpc": "bun --bun next typegen && bun --bun ../../packages/rpc4next-cli/src/cli/index.ts",
     "generate:rpc:watch": "bun --bun ../../packages/rpc4next-cli/src/cli/index.ts --watch",
-    "generate:rpc:dist": "rpc4next",
+    "generate:rpc:dist": "bun --bun next typegen && rpc4next",
     "generate:rpc:dist:watch": "rpc4next --watch"
   },
   "dependencies": {

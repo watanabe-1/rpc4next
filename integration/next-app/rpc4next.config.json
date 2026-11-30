@@ -1,5 +1,12 @@
 {
   "baseDir": "app",
   "outputPath": "src/generated/rpc.ts",
-  "paramsFile": "route-contract.ts"
+  "paramsFile": "route-contract.ts",
+  "pageSources": {
+    "/contexts/photo/[id]": "contexts/photo/[id]/page.tsx",
+    "/photo/[id]": "photo/[id]/page.tsx",
+    "/photo/[id]/comments/[commentId]": "photo/[id]/comments/[commentId]/page.tsx",
+    "/patterns/parallel/shared": "patterns/parallel/@team/shared/page.tsx",
+    "/patterns/parallel/conflict": "patterns/parallel/@team/conflict/page.tsx"
+  }
 }

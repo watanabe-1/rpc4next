@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { SUCCESS_INDENT_LEVEL, SUCCESS_PAD_LENGTH, SUCCESS_SEPARATOR } from "./constants.js";
-import { clearScanCaches } from "./core/cache.js";
 import {
   generateTestManifest,
   generatePathStructure,
@@ -164,78 +163,72 @@ export const checkGenerated = ({
   testManifestOutputPath?: string;
   logger: Logger;
 }): boolean => {
-  try {
-    logger.info("Checking generated types...", { event: "check" });
+  logger.info("Checking generated types...", { event: "check" });
 
-    if (paramsFileName) {
-      assertNotNextReservedFile(path.join(baseDir, paramsFileName));
-    }
+  if (paramsFileName) {
+    assertNotNextReservedFile(path.join(baseDir, paramsFileName));
+  }
 
-    const {
-      wildcardExports = [],
-      pageManifests = [],
-      pathStructure,
-      paramsTypes,
-      routeManifests = [],
-    } = generatePathStructure(outputPath, baseDir);
-    warnWildcardExports(logger, wildcardExports);
-    const testManifestOutputPath = resolveTestManifestOutputPath(
-      outputPath,
-      configuredTestManifestOutputPath,
-    );
-    const protectedFilePaths = validateGeneratedTargets([
-      outputPath,
-      testManifestOutputPath,
-      ...paramsTypes.flatMap(({ dirPath }) =>
-        paramsFileName ? [path.join(dirPath, paramsFileName)] : [],
-      ),
-    ]);
-    let isCurrent = true;
+  const {
+    wildcardExports = [],
+    pageManifests = [],
+    pathStructure,
+    paramsTypes,
+    routeManifests = [],
+    validateSnapshot,
+  } = generatePathStructure(outputPath, baseDir);
+  warnWildcardExports(logger, wildcardExports);
+  const testManifestOutputPath = resolveTestManifestOutputPath(
+    outputPath,
+    configuredTestManifestOutputPath,
+  );
+  const protectedFilePaths = validateGeneratedTargets([
+    outputPath,
+    testManifestOutputPath,
+    ...paramsTypes.flatMap(({ dirPath }) =>
+      paramsFileName ? [path.join(dirPath, paramsFileName)] : [],
+    ),
+  ]);
+  validateSnapshot?.();
+  let isCurrent = true;
 
-    if (!isFileContentCurrent(outputPath, pathStructure)) {
-      logger.error(`Generated path structure is stale: ${relativeFromRoot(outputPath)}`);
-      isCurrent = false;
-    }
+  if (!isFileContentCurrent(outputPath, pathStructure)) {
+    logger.error(`Generated path structure is stale: ${relativeFromRoot(outputPath)}`);
+    isCurrent = false;
+  }
 
-    if (paramsFileName) {
-      for (const { paramsType, dirPath } of paramsTypes) {
-        const filePath = path.join(dirPath, paramsFileName);
+  if (paramsFileName) {
+    for (const { paramsType, dirPath } of paramsTypes) {
+      const filePath = path.join(dirPath, paramsFileName);
 
-        if (!isFileContentCurrent(filePath, paramsType)) {
-          logger.error(`Generated params file is stale: ${relativeFromRoot(filePath)}`);
-          isCurrent = false;
-        }
-      }
-
-      for (const filePath of findStaleGeneratedParamsFiles({
-        baseDir,
-        paramsFileName,
-        protectedFilePaths,
-      })) {
-        logger.error(`Generated params file should be removed: ${relativeFromRoot(filePath)}`);
+      if (!isFileContentCurrent(filePath, paramsType)) {
+        logger.error(`Generated params file is stale: ${relativeFromRoot(filePath)}`);
         isCurrent = false;
       }
     }
 
-    const testManifest = generateTestManifest(
-      testManifestOutputPath,
-      routeManifests,
-      pageManifests,
-    );
-
-    if (!isFileContentCurrent(testManifestOutputPath, testManifest)) {
-      logger.error(`Generated test manifest is stale: ${relativeFromRoot(testManifestOutputPath)}`);
+    for (const filePath of findStaleGeneratedParamsFiles({
+      baseDir,
+      paramsFileName,
+      protectedFilePaths,
+    })) {
+      logger.error(`Generated params file should be removed: ${relativeFromRoot(filePath)}`);
       isCurrent = false;
     }
-
-    if (isCurrent) {
-      logger.success("Generated files are up to date.");
-    }
-
-    return isCurrent;
-  } finally {
-    clearScanCaches();
   }
+
+  const testManifest = generateTestManifest(testManifestOutputPath, routeManifests, pageManifests);
+
+  if (!isFileContentCurrent(testManifestOutputPath, testManifest)) {
+    logger.error(`Generated test manifest is stale: ${relativeFromRoot(testManifestOutputPath)}`);
+    isCurrent = false;
+  }
+
+  if (isCurrent) {
+    logger.success("Generated files are up to date.");
+  }
+
+  return isCurrent;
 };
 
 export const generate = ({
@@ -244,7 +237,6 @@ export const generate = ({
   paramsFileName,
   testManifestOutputPath: configuredTestManifestOutputPath,
   logger,
-  preserveCache = false,
 }: {
   baseDir: string;
   outputPath: string;
@@ -253,122 +245,113 @@ export const generate = ({
   logger: Logger;
   preserveCache?: boolean;
 }) => {
-  try {
-    logger.info("Generating types...", { event: "generate" });
+  logger.info("Generating types...", { event: "generate" });
 
-    if (paramsFileName) {
-      assertNotNextReservedFile(path.join(baseDir, paramsFileName));
-    }
+  if (paramsFileName) {
+    assertNotNextReservedFile(path.join(baseDir, paramsFileName));
+  }
 
-    const {
-      wildcardExports = [],
-      pageManifests = [],
-      pathStructure,
-      paramsTypes,
-      routeManifests = [],
-    } = generatePathStructure(outputPath, baseDir);
-    warnWildcardExports(logger, wildcardExports);
-    const testManifestOutputPath = resolveTestManifestOutputPath(
-      outputPath,
-      configuredTestManifestOutputPath,
-    );
-    const testManifest = generateTestManifest(
-      testManifestOutputPath,
-      routeManifests,
-      pageManifests,
-    );
-    const protectedFilePaths = validateGeneratedTargets([
-      outputPath,
-      testManifestOutputPath,
-      ...paramsTypes.flatMap(({ dirPath }) =>
-        paramsFileName ? [path.join(dirPath, paramsFileName)] : [],
+  const {
+    wildcardExports = [],
+    pageManifests = [],
+    pathStructure,
+    paramsTypes,
+    routeManifests = [],
+    validateSnapshot,
+  } = generatePathStructure(outputPath, baseDir);
+  warnWildcardExports(logger, wildcardExports);
+  const testManifestOutputPath = resolveTestManifestOutputPath(
+    outputPath,
+    configuredTestManifestOutputPath,
+  );
+  const testManifest = generateTestManifest(testManifestOutputPath, routeManifests, pageManifests);
+  const protectedFilePaths = validateGeneratedTargets([
+    outputPath,
+    testManifestOutputPath,
+    ...paramsTypes.flatMap(({ dirPath }) =>
+      paramsFileName ? [path.join(dirPath, paramsFileName)] : [],
+    ),
+  ]);
+
+  validateSnapshot?.();
+  if (writeFileIfChanged(outputPath, pathStructure)) {
+    logger.success(
+      padMessage(
+        "Path structure type",
+        relativeFromRoot(outputPath),
+        SUCCESS_SEPARATOR,
+        SUCCESS_PAD_LENGTH,
       ),
-    ]);
+      { indentLevel: SUCCESS_INDENT_LEVEL },
+    );
+  } else {
+    logger.info(
+      padMessage(
+        "Unchanged path type",
+        relativeFromRoot(outputPath),
+        SUCCESS_SEPARATOR,
+        SUCCESS_PAD_LENGTH,
+      ),
+      { indentLevel: SUCCESS_INDENT_LEVEL },
+    );
+  }
 
-    if (writeFileIfChanged(outputPath, pathStructure)) {
+  if (paramsFileName) {
+    let wroteParamsFile = false;
+
+    paramsTypes.forEach(({ paramsType, dirPath }) => {
+      const filePath = path.join(dirPath, paramsFileName);
+      const didWrite = writeFileIfChanged(filePath, paramsType);
+
+      wroteParamsFile = wroteParamsFile || didWrite;
+    });
+
+    cleanupStaleGeneratedParamsFiles({
+      baseDir,
+      paramsFileName,
+      protectedFilePaths,
+    });
+
+    if (wroteParamsFile) {
       logger.success(
-        padMessage(
-          "Path structure type",
-          relativeFromRoot(outputPath),
-          SUCCESS_SEPARATOR,
-          SUCCESS_PAD_LENGTH,
-        ),
-        { indentLevel: SUCCESS_INDENT_LEVEL },
+        padMessage("Params types", paramsFileName, SUCCESS_SEPARATOR, SUCCESS_PAD_LENGTH),
+        {
+          indentLevel: SUCCESS_INDENT_LEVEL,
+        },
       );
     } else {
       logger.info(
-        padMessage(
-          "Unchanged path type",
-          relativeFromRoot(outputPath),
-          SUCCESS_SEPARATOR,
-          SUCCESS_PAD_LENGTH,
-        ),
-        { indentLevel: SUCCESS_INDENT_LEVEL },
+        padMessage("Unchanged params", paramsFileName, SUCCESS_SEPARATOR, SUCCESS_PAD_LENGTH),
+        {
+          indentLevel: SUCCESS_INDENT_LEVEL,
+        },
       );
     }
+  }
 
-    if (paramsFileName) {
-      let wroteParamsFile = false;
-
-      paramsTypes.forEach(({ paramsType, dirPath }) => {
-        const filePath = path.join(dirPath, paramsFileName);
-        const didWrite = writeFileIfChanged(filePath, paramsType);
-
-        wroteParamsFile = wroteParamsFile || didWrite;
-      });
-
-      cleanupStaleGeneratedParamsFiles({
-        baseDir,
-        paramsFileName,
-        protectedFilePaths,
-      });
-
-      if (wroteParamsFile) {
-        logger.success(
-          padMessage("Params types", paramsFileName, SUCCESS_SEPARATOR, SUCCESS_PAD_LENGTH),
-          {
-            indentLevel: SUCCESS_INDENT_LEVEL,
-          },
-        );
-      } else {
-        logger.info(
-          padMessage("Unchanged params", paramsFileName, SUCCESS_SEPARATOR, SUCCESS_PAD_LENGTH),
-          {
-            indentLevel: SUCCESS_INDENT_LEVEL,
-          },
-        );
-      }
-    }
-
-    if (
-      writeFileIfChanged(testManifestOutputPath, testManifest, {
-        ensureParentDir: configuredTestManifestOutputPath !== undefined,
-      })
-    ) {
-      logger.success(
-        padMessage(
-          "Test manifest",
-          relativeFromRoot(testManifestOutputPath),
-          SUCCESS_SEPARATOR,
-          SUCCESS_PAD_LENGTH,
-        ),
-        { indentLevel: SUCCESS_INDENT_LEVEL },
-      );
-    } else {
-      logger.info(
-        padMessage(
-          "Unchanged test manifest",
-          relativeFromRoot(testManifestOutputPath),
-          SUCCESS_SEPARATOR,
-          SUCCESS_PAD_LENGTH,
-        ),
-        { indentLevel: SUCCESS_INDENT_LEVEL },
-      );
-    }
-  } finally {
-    if (!preserveCache) {
-      // Normal generation should not retain scan results between embedded calls.
-      clearScanCaches();
-    }
+  if (
+    writeFileIfChanged(testManifestOutputPath, testManifest, {
+      ensureParentDir: configuredTestManifestOutputPath !== undefined,
+    })
+  ) {
+    logger.success(
+      padMessage(
+        "Test manifest",
+        relativeFromRoot(testManifestOutputPath),
+        SUCCESS_SEPARATOR,
+        SUCCESS_PAD_LENGTH,
+      ),
+      { indentLevel: SUCCESS_INDENT_LEVEL },
+    );
+  } else {
+    logger.info(
+      padMessage(
+        "Unchanged test manifest",
+        relativeFromRoot(testManifestOutputPath),
+        SUCCESS_SEPARATOR,
+        SUCCESS_PAD_LENGTH,
+      ),
+      { indentLevel: SUCCESS_INDENT_LEVEL },
+    );
   }
 };

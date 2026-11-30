@@ -9,7 +9,6 @@ import {
 } from "../cli-handler.js";
 import { getConfigPath, loadCliConfig } from "../config.js";
 import { EXIT_FAILURE, EXIT_SUCCESS } from "../constants.js";
-import { clearScanCaches } from "../core/cache.js";
 import { generatePathStructure } from "../core/generate-path-structure.js";
 import {
   assertNotNextReservedFile,
@@ -73,17 +72,12 @@ const resolveInitConfig = (options: InitCommandOptions): InitConfig => {
     throw new Error("paramsFile must be a filename, not a path.");
   }
   if (config.paramsFile) assertNotNextReservedFile(path.join(baseDir, config.paramsFile));
-  let contractTargets: string[] = [];
-  try {
-    if (config.paramsFile && fs.existsSync(baseDir)) {
-      contractTargets = generatePathStructure(
-        toPosixPath(path.resolve(config.outputPath)),
-        toPosixPath(path.resolve(baseDir)),
-      ).paramsTypes.map(({ dirPath }) => path.join(dirPath, config.paramsFile!));
-    }
-  } finally {
-    clearScanCaches();
-  }
+  const contractTargets = generatePathStructure(
+    toPosixPath(path.resolve(config.outputPath)),
+    toPosixPath(path.resolve(baseDir)),
+  ).paramsTypes.flatMap(({ dirPath }) =>
+    config.paramsFile ? [path.join(dirPath, config.paramsFile)] : [],
+  );
   const generatedTargets = [
     config.outputPath,
     resolveTestManifestOutputPath(toPosixPath(config.outputPath), config.testManifestOutputPath),

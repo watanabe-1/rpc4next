@@ -2,10 +2,12 @@
 
 import type { ProcedureRouteContract } from "rpc4next/server/generated";
 
-export type Params = {};
-export type RouteContract = ProcedureRouteContract<"/reserved-routes/%24get/child", Params>;
+export type UrlParams = {};
+export type ContextParams = {};
+export type Params = UrlParams & ContextParams;
+export type RouteContract = ProcedureRouteContract<"/reserved-routes/$get/child", UrlParams, ContextParams>;
 
 export const routeContract = {
-  pathname: "/reserved-routes/%24get/child",
+  pathname: "/reserved-routes/$get/child",
   params: {} as Params,
 } as RouteContract;
