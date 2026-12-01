@@ -628,19 +628,30 @@ type InvalidBoundRouteParamsSchema<TExpected, TActual> = {
   __actualParams__: TActual;
 };
 
+type RouteParamsCompatibility<TExpected, TActual> = keyof TExpected extends never
+  ? unknown
+  : [TActual] extends [TExpected]
+    ? unknown
+    : InvalidBoundRouteParamsSchema<TExpected, TActual>;
+
+type BoundRouteContractArg<
+  TDefinition extends ProcedureDefinition,
+  TRouteContract extends ProcedureRouteContract,
+> = TRouteContract &
+  (HasValidatedParams<TDefinition> extends true
+    ? RouteParamsCompatibility<
+        TRouteContract["params"],
+        ProcedureValueFor<ExtractValidationSchema<TDefinition>, "params", never>
+      >
+    : unknown);
+
 type BoundRouteParamsSchemaArg<
   TDefinition extends ProcedureDefinition,
   TSchema extends StandardSchemaV1,
-> =
-  HasBoundRouteParams<TDefinition> extends true
-    ? InferSchemaOutput<TSchema> extends ExtractBoundRouteParams<TDefinition>
-      ? TSchema
-      : TSchema &
-          InvalidBoundRouteParamsSchema<
-            ExtractBoundRouteParams<TDefinition>,
-            InferSchemaOutput<TSchema>
-          >
-    : TSchema;
+> = TSchema &
+  (HasBoundRouteParams<TDefinition> extends true
+    ? RouteParamsCompatibility<ExtractBoundRouteParams<TDefinition>, InferSchemaOutput<TSchema>>
+    : unknown);
 
 type MissingBoundRouteParamsError = {
   __error__: "Bound procedures with generated params must call .params(schema) before .handle().";
@@ -1431,7 +1442,7 @@ interface ProcedureBuilderMethods<
 
   /** Binds the builder to a generated sibling `routeContract`. */
   forRoute<TRouteContract extends ProcedureRouteContract>(
-    routeContract: TRouteContract,
+    routeContract: BoundRouteContractArg<TDefinition, TRouteContract>,
   ): ProcedureBuilder<
     MergeProcedureDefinition<
       TDefinition,
@@ -1861,7 +1872,7 @@ const createProcedureBuilder = <
   };
 
   const withRoute = <TRouteContract extends ProcedureRouteContract>(
-    routeContract: TRouteContract,
+    routeContract: BoundRouteContractArg<TDefinition, TRouteContract>,
   ): ProcedureBuilder<
     MergeProcedureDefinition<
       TDefinition,
@@ -1877,7 +1888,7 @@ const createProcedureBuilder = <
     TAllowPresetMethods
   > => {
     return createProcedureBuilder(
-      withProcedureRouteBinding(definition, routeContract),
+      withProcedureRouteBinding<TDefinition, TRouteContract>(definition, routeContract),
       middlewares,
       defaults,
       resolvedErrorCatalog,

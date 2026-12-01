@@ -917,6 +917,64 @@ describe("procedure builder type definitions", () => {
     expect(true).toBe(true);
   });
 
+  it("checks existing params output when binding a route", () => {
+    const base = createRouteProcedure({ onError: defaultProcedureOnError });
+    // @ts-expect-error Params output must cover the generated contract.
+    base.params(z.object({ userId: z.number() })).forRoute(guardedUserRouteContract);
+    // @ts-expect-error The forward declaration order must enforce the same coverage.
+    base.forRoute(guardedUserRouteContract).params(z.object({ userId: z.number() }));
+
+    // @ts-expect-error Params output must cover the generated contract.
+    base.params(z.object({})).forRoute(guardedUserRouteContract);
+    // @ts-expect-error The forward declaration order must enforce the same coverage.
+    base.forRoute(guardedUserRouteContract).params(z.object({}));
+
+    const transformed = z.object({ userId: z.string().transform(Number) });
+    // @ts-expect-error Params output must cover the generated contract.
+    base.params(transformed).forRoute(guardedUserRouteContract);
+    // @ts-expect-error The forward declaration order must enforce the same coverage.
+    base.forRoute(guardedUserRouteContract).params(transformed);
+
+    const union = z.union([z.object({ userId: z.string() }), z.object({ userId: z.number() })]);
+    // @ts-expect-error Every union member must cover the generated contract.
+    base.params(union).forRoute(guardedUserRouteContract);
+    // @ts-expect-error The forward declaration order must enforce the same coverage.
+    base.forRoute(guardedUserRouteContract).params(union);
+
+    const built = base
+      .params(z.object({ userId: z.string().transform((id) => id.trim()) }))
+      .forRoute(guardedUserRouteContract)
+      .handle(({ params }) => {
+        expectTypeOf(params).toEqualTypeOf<{ userId: string }>();
+
+        return { body: params.userId };
+      });
+    expectTypeOf(
+      built.definition.route.pathname,
+    ).toEqualTypeOf<"/api/procedure-guarded/[userId]">();
+    built.get();
+
+    const page = createPageProcedure({
+      onError: (error): never => {
+        throw error;
+      },
+    });
+    page
+      .params(z.object({ userId: z.string() }))
+      .forRoute(guardedUserRouteContract)
+      .page(({ params }) => params.userId);
+    page
+      .params(z.object({ userId: z.number() }))
+      // @ts-expect-error Direct page terminals must also reject incompatible existing params.
+      .forRoute(guardedUserRouteContract)
+      .page(() => null);
+
+    const optional = {} as ProcedureRouteContract<"/[[...parts]]", { parts?: string[] }>;
+    const required = {} as ProcedureRouteContract<"/[...parts]", { parts: string[] }>;
+    base.params(z.object({ parts: z.array(z.string()).optional() })).forRoute(optional);
+    base.params(z.object({ parts: z.array(z.string()) })).forRoute(required);
+  });
+
   it("accepts interface context params while requiring their validated fields", () => {
     interface SourceContext {
       tenant: string;
@@ -934,6 +992,10 @@ describe("procedure builder type definitions", () => {
     });
     // @ts-expect-error The source context is part of the bound page input contract.
     bound.params(z.object({ id: z.string() }));
+    const reusable = procedure.params(z.object({ id: z.string() }));
+    // @ts-expect-error Source context is required even when params precedes binding.
+    reusable.forRoute(contract);
+    procedure.params(z.object({ id: z.string(), tenant: z.string() })).forRoute(contract);
     // @ts-expect-error Context fields must still be strings, string arrays, or undefined.
     type InvalidContext = ProcedureRouteContract<"/", {}, { tenant: number }>;
     expectTypeOf<InvalidContext>().toExtend<{ pathname: "/" }>();
