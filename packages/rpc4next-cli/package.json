@@ -33,7 +33,7 @@
   },
   "dependencies": {
     "chokidar": "^6.0.0",
-    "oxc-parser": "^0.159.0",
+    "oxc-parser": "^0.160.0",
     "rpc4next-shared": "workspace:*"
   },
   "peerDependencies": {
