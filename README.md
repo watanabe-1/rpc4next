@@ -1460,10 +1460,28 @@ export const { GET } = guardedRouteProcedure
   .get();
 ```
 
-Returning `{ ctx: ... }` from middleware adds that shape to later middleware and
-the final handler. Returning `response.error(...)`, `response.json(...)`, or
+Returning `{ ctx: ... }` from middleware shallow-merges its properties into the
+context available to later middleware, the final handler, and page renderers.
+Distinct keys are retained; matching keys are replaced by the later value,
+including nested objects. For example, replacing `user: { id: "old" }` with
+`user: { name: "new" }` leaves only `user.name`. Numeric keys and their string
+equivalents refer to the same property. Preserve nested properties
+explicitly when needed:
+
+```ts
+.use(({ ctx }) => ({
+  ctx: { user: { ...ctx.user, name: "new" } },
+}))
+```
+
+Returning `undefined` leaves `ctx` unchanged. Conditional context updates retain
+the possible shapes as a union, so narrow the value before accessing properties
+that exist on only one path. An omitted optional key preserves its previous
+value; a key explicitly set to `undefined` replaces it with `undefined`.
+
+Returning `response.error(...)`, `response.json(...)`, or
 another terminal response short-circuits execution and preserves that response in
-the generated client response union.
+the generated client response union. A terminal result's `ctx` is not applied.
 
 Use shared procedure builders for checks that must run with the route itself,
 such as assigning trace IDs, resolving the viewer or tenant, enforcing role or

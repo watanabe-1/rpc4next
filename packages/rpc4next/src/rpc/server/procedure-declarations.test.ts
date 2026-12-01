@@ -9,9 +9,33 @@ describe("procedure declaration exports", () => {
     const fileName = path.join(directory, "virtual-procedure-export.ts");
     const configName = path.join(directory, "virtual-procedure-export.json");
     const source = `
-import { procedure } from "./procedure";
+import { procedure } from "./index";
 export const shared = procedure.use(() => ({ body: "cached" }));
 export const contextOnly = procedure.use(() => ({ ctx: { name: "fresh" } }));
+export const manyContexts = procedure
+${Array.from({ length: 30 }, (_, index) => `.use(() => ({ ctx: { key${index}: "value" } }))`).join("\n")}
+  .handle(({ ctx }) => ({ body: ctx.key0 + ctx.key29 }));
+export const manyReplacements = procedure.use(() => ({ ctx: { user: { id: "old" }, trace: "retained" } }))
+${Array.from({ length: 15 }, () => '.use(() => ({ ctx: { user: { name: "new" } } }))').join("\n")}
+  .handle(({ ctx }) => ({ body: ctx.user.name + ctx.trace }));
+export const manyOptionalReplacements = procedure.use(() => ({ ctx: { user: { id: "old" } } }))
+${Array.from({ length: 10 }, () => ".use((): { ctx: { user?: { name: string } } } => ({ ctx: {} }))").join("\n")}
+  .handle(({ ctx }) => ({ body: ctx.user }));
+declare const replace: boolean;
+export const manyConditionalReplacements = procedure.use(() => ({ ctx: { user: { id: "old" }, trace: "retained" } }))
+${Array.from({ length: 20 }, () => '.use(() => replace ? { ctx: { user: { name: "new" } } } : undefined)').join("\n")}
+  .handle(({ ctx }) => ({ body: ctx.user, trace: ctx.trace }));
+export const manyConditionalAdditions = procedure
+${Array.from({ length: 12 }, (_, index) => `.use(() => replace ? { ctx: { key${index}: "value" } } : undefined)`).join("\n")}
+  .handle(({ ctx }) => ({ body: ctx }));
+export const manyNumericReplacements = procedure.use(() => ({ ctx: { "0": { id: "old" }, trace: "retained" } }))
+${Array.from({ length: 12 }, () => '.use(() => replace ? { ctx: { 0: { name: "new" } } } : undefined)').join("\n")}
+  .handle(({ ctx }) => ({ body: ctx[0], trace: ctx.trace }));
+export const independentConditionalReplacements = procedure.use(() => ({ ctx: {
+${Array.from({ length: 20 }, (_, index) => `key${index}: { id: "old" },`).join("\n")}
+} }))
+${Array.from({ length: 20 }, (_, index) => `.use(() => replace ? { ctx: { key${index}: { name: "new" } } } : undefined)`).join("\n")}
+  .handle(({ ctx }) => ({ body: ctx }));
 `;
     const normalize = (name: string) => path.resolve(name).replaceAll("\\", "/").toLowerCase();
     const files = new Map([
