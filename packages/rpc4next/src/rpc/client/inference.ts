@@ -1,5 +1,6 @@
 import type { ContentType } from "../lib/content-type-types";
 import type { SuccessfulHttpStatusCode } from "../lib/http-status-code-types";
+import type { JsonMediaType, NormalizeMediaType } from "../lib/media-type-types";
 import type { RpcResponseMetadata } from "../lib/response-types";
 import type { RpcErrorEnvelope } from "../server/error";
 
@@ -21,7 +22,6 @@ type RpcResponseSource<TMethodOrResponsePromise> = TMethodOrResponsePromise exte
   ? Awaited<TResponsePromise>
   : Awaited<TMethodOrResponsePromise>;
 
-type JsonContentType = "application/json" | `${string}+json`;
 type XmlContentType = "application/xml" | `application/${string}+xml`;
 type YamlContentType = "application/yaml" | "application/x-yaml" | `application/${string}+yaml`;
 type TextContentType = `text/${string}` | XmlContentType | YamlContentType;
@@ -46,15 +46,17 @@ type ParsedPayloadByContentType<
   TData,
   TContentType extends ContentType,
   TJson,
-> = TContentType extends JsonContentType
-  ? TJson
-  : TContentType extends TextContentType
-    ? TData extends string
-      ? TData
-      : string
-    : TContentType extends FormDataContentType
-      ? FormData
-      : Blob;
+> = TContentType extends unknown
+  ? NormalizeMediaType<TContentType> extends JsonMediaType
+    ? TJson
+    : NormalizeMediaType<TContentType> extends TextContentType
+      ? TData extends string
+        ? TData
+        : string
+      : NormalizeMediaType<TContentType> extends FormDataContentType
+        ? FormData
+        : Blob
+  : never;
 
 /** Infers the parsed success payload for a typed RPC response or response promise. */
 export type SuccessfulResponsePayload<TResponse> = [

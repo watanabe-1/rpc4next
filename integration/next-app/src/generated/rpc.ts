@@ -12,6 +12,7 @@ import type { Query as Query_d938edf6d3390d15 } from "../../app/api/next-native/
 import type { GET as GET_de7c3f3aefa104c1 } from "../../app/api/next-native/[itemId]/route";
 import type { GET as GET_ac9bcfb08eed44cd } from "../../app/api/next-native/route";
 import type { GET as GET_882a5ef2538c6a09 } from "../../app/api/optional-status/route";
+import type { GET as GET_dc15601f0636703a } from "../../app/api/parameterized-response/route";
 import type { POST as POST_90625e305d8eaaef } from "../../app/api/posts/route";
 import type { GET as GET_3919bdb64fa44631 } from "../../app/api/procedure-contract/[userId]/route";
 import type { GET as GET_bcc78455031f398c } from "../../app/api/procedure-defaults-error/route";
@@ -90,6 +91,7 @@ export type PathStructure = RpcGeneratedPathStructure<RpcEndpoint & PageRouteMar
     },
     "next-native-response": RpcEndpoint & { "$get": typeof GET_f6b301e60ff73f39 },
     "optional-status": RpcEndpoint & { "$get": typeof GET_882a5ef2538c6a09 },
+    "parameterized-response": RpcEndpoint & { "$get": typeof GET_dc15601f0636703a },
     "posts": RpcEndpoint & { "$post": typeof POST_90625e305d8eaaef },
     "procedure-contract": {
       "_userId": RpcEndpoint & Record<ParamsKey, { "userId": string; }> & { "$get": typeof GET_3919bdb64fa44631 }
