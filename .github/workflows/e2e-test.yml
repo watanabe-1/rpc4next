@@ -21,8 +21,8 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest]
-        # The metadata adapter supports the Next.js version pinned in package.json.
-        next-version: ["from-package"]
+        # Test the minimum supported version and the version pinned in package.json.
+        next-version: ["16.3.0", "from-package"]
         include:
           - os: windows-latest
             next-version: from-package
@@ -41,6 +41,13 @@ jobs:
       - name: Install base dependencies
         shell: bash
         run: bun install --frozen-lockfile
+
+      - name: Install target Next.js version
+        if: matrix.next-version != 'from-package'
+        shell: bash
+        env:
+          NEXT_VERSION: ${{ matrix.next-version }}
+        run: bun add --dev --exact "next@$NEXT_VERSION"
 
       - name: Install Playwright browser dependencies (Linux)
         if: runner.os == 'Linux'

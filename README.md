@@ -44,7 +44,7 @@ This is a good fit if you want typed client calls and typed URLs from an existin
 
 - Node.js `>=22.0.0` for the runtime library; `>=22.22.0` for `rpc4next-cli`
 - Next.js App Router
-- Package peer dependency support in `rpc4next` and `rpc4next-cli`: Next.js `^15` or `^16`
+- Both `rpc4next` and `rpc4next-cli` require Next.js `^16.3.0` (16.3.0 or later within Next.js 16)
 
 ## Installation
 
@@ -109,10 +109,11 @@ version on Windows. The built CLI has been verified locally on Windows with Bun
 1.1.0, 1.2.0, 1.3.9, and 1.4.4. Linux CI results are pending. These CLI checks do not establish support for running the
 Next.js server on Bun.
 
-The CLI currently supports Next.js **16.4.6**. Before initialization, run
+Both packages support stable Next.js **16.3.0 and later within Next.js 16**. Before initialization, run
 `next typegen` in the Next.js project. Standalone generation and CI must use
 `next typegen && rpc4next && tsc --noEmit`. A full production build is unnecessary.
-The runtime package's peer range is independent of the CLI metadata adapter.
+Next.js 15, 16.0, 16.1, and 16.2 are no longer supported. CI tests the minimum
+supported version and the version pinned in the root `package.json`.
 
 `rpc4next init` creates:
 
@@ -832,9 +833,9 @@ added to client URL parameters.
 Run `rpc4next --watch` alongside `next dev`. The watcher consumes the active dev
 output and does not start another typegen process. It waits for metadata, retries
 incomplete updates, monitors source-only HTTP export changes, and retains the
-last generated files while input is invalid. Next 16.4.6's root-params declaration
-is used as an end-of-update marker, with timestamp order, stable reads and source
-topology checks. These checks do not provide a shared transactional generation
+last generated files while input is invalid. The root-params declaration emitted
+by Next.js 16.3 and later is used as an end-of-update marker, with timestamp order,
+stable reads and source topology checks. These checks do not provide a shared transactional generation
 identifier; the Next.js output format remains an explicit compatibility boundary.
 
 Rewrites and redirects do not become RPC endpoints. Keep `basePath` in the client

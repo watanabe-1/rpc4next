@@ -58,10 +58,31 @@ describe("Next.js output adapter", () => {
     });
     expect(() => readNextRouteTable(path.join(directory, "app"))).toThrow("resolves to 0 files");
   });
-  it("rejects untested Next versions", () => {
-    writeTree(directory, { "node_modules/next/package.json": '{"version":"16.4.7"}' });
+  it.each(["16.3.0", "16.3.1", "16.4.6", "16.4.7", "16.10.0", "16.3.0+build.1"])(
+    "accepts supported Next.js version %s",
+    (version) => {
+      writeTree(directory, { "node_modules/next/package.json": JSON.stringify({ version }) });
+      expect(readNextRouteTable(path.join(directory, "app"))).toHaveLength(2);
+    },
+  );
+  it.each([
+    "15.5.0",
+    "16.0.0",
+    "16.2.99",
+    "17.0.0",
+    "16.3.0-canary.1",
+    "16.4.7-canary.1",
+    "16.03.0",
+    "16.3.00",
+    "16.3",
+    "16.3.0\n",
+    undefined,
+    null,
+    16.3,
+  ])("rejects unsupported or invalid Next.js version %s", (version) => {
+    writeTree(directory, { "node_modules/next/package.json": JSON.stringify({ version }) });
     expect(() => readNextRouteTable(path.join(directory, "app"))).toThrow(
-      "Unsupported Next.js version",
+      `Unsupported Next.js version ${String(version)}; supported: ^16.3.0.`,
     );
   });
   it("honors an explicit metadata directory", () => {

@@ -11,7 +11,7 @@ This package is the real Next.js integration fixture for `rpc4next`. Use it to v
 This workspace resolves `rpc4next` imports to the monorepo source via `tsconfig.json` paths, so scanner and runtime changes are testable before rebuilding package `dist/`.
 It still depends on built workspace artifacts for packages such as `rpc4next-shared`, so a fresh clone needs one root build before starting the app or using the built CLI entrypoint.
 Generated files are committed here so CLI output diffs stay reviewable in Git, including `src/generated/rpc.ts`, `src/generated/rpc-test-manifest.ts`, and `app/**/route-contract.ts`.
-The local `rpc4next.config.json` pins `baseDir`, `outputPath`, `paramsFile`, and explicit page source selections. Standalone generation scripts run Next.js 16.4.6 `next typegen` before RPC generation. Watch mode consumes the active `next dev` output without starting typegen; start the development server alongside `bun run generate:rpc:watch`.
+The local `rpc4next.config.json` pins `baseDir`, `outputPath`, `paramsFile`, and explicit page source selections. Standalone generation scripts run `next typegen` before RPC generation. The root `package.json` pins the default Next.js version; CI also runs against the minimum supported version, 16.3.0. Watch mode consumes the active `next dev` output without starting typegen; start the development server alongside `bun run generate:rpc:watch`.
 
 ## Quick start
 
