@@ -5,4 +5,6 @@ import { searchQuerySchema } from "./schemas";
 export default appPageProcedure
   .forRoute(routeContract)
   .query(searchQuerySchema)
-  .page(({ query }) => <div>search:{query.q ?? "none"}</div>);
+  .use(({ query }) => ({ ctx: { search: { raw: query.q } } }))
+  .use(({ ctx }) => ({ ctx: { search: { text: ctx.search.raw ?? "none" } } }))
+  .page(({ ctx }) => <div>search:{ctx.search.text}</div>);
