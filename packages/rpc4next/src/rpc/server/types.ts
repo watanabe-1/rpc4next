@@ -9,6 +9,7 @@ import type {
   SuccessfulHttpStatusCode,
 } from "../lib/http-status-code-types";
 import type { JsonParsed } from "../lib/json-types";
+import type { JsonAccessor, TextAccessor } from "../lib/media-type-types";
 import type { RpcResponseMetadata } from "../lib/response-types";
 import type {
   DefaultRpcErrorCatalog,
@@ -81,19 +82,13 @@ export interface TypedNextResponse<
    * Returns the parsed response body as JSON for JSON content types. Otherwise, returns a
    * `Promise<never>`.
    */
-  json: TContentType extends "application/json" | `${string}+json`
-    ? () => Promise<TJson>
-    : () => Promise<never>;
+  json: JsonAccessor<TContentType, TJson>;
 
   /**
    * Returns the response body as plain text, if the content type is "text/plain". If the expected
    * type `T` is not a string, returns `Promise<never>`. Otherwise, returns the raw string body.
    */
-  text: TContentType extends "text/plain"
-    ? TData extends string
-      ? () => Promise<TData>
-      : () => Promise<never>
-    : () => Promise<string>;
+  text: TextAccessor<TContentType, TData>;
 
   /** Indicates whether the HTTP status code represents a successful response. */
   readonly ok: HttpStatus<TStatus>["ok"];

@@ -1,5 +1,6 @@
 import type { ContentType } from "../lib/content-type-types";
 import type { HttpStatusCode } from "../lib/http-status-code-types";
+import type { JsonPayload } from "../lib/media-type-types";
 import type { RpcResponseMetadata } from "../lib/response-types";
 import type { TypedNextResponse } from "../server/types";
 
@@ -8,7 +9,7 @@ export interface TypedRpcResponse<
   TData = unknown,
   TStatus extends HttpStatusCode = HttpStatusCode,
   TContentType extends ContentType = ContentType,
-  TJson = TContentType extends "application/json" | `${string}+json` ? TData : never,
+  TJson = JsonPayload<TContentType, TData>,
 >
   extends Response, RpcResponseMetadata<TData, TStatus, TContentType> {
   json: TypedNextResponse<TData, TStatus, TContentType, TJson>["json"];

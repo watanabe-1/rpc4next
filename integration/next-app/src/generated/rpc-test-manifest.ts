@@ -45,6 +45,11 @@ export const testRoutes = [
     load: () => import("../../app/api/optional-status/route") as unknown as Promise<RpcTestRouteModule>,
   },
   {
+    pathname: "/api/parameterized-response",
+    methods: ["GET"],
+    load: () => import("../../app/api/parameterized-response/route") as unknown as Promise<RpcTestRouteModule>,
+  },
+  {
     pathname: "/api/posts",
     methods: ["POST"],
     load: () => import("../../app/api/posts/route") as unknown as Promise<RpcTestRouteModule>,
