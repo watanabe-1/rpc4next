@@ -23,6 +23,7 @@ import type {
   ProcedureDefaults,
   ProcedureNextPageArgs,
   ProcedureNextRouteTerminalArgs,
+  ProcedureNextRouteTerminalOptions,
   ProcedureSharedPageDefaults,
   ProcedureSharedRouteDefaults,
   ProcedureSharedDefaults,
@@ -896,13 +897,31 @@ type ProcedureNextRouteMethod<
   TErrorCatalog extends RpcErrorCatalog,
   TMiddlewareTerminalResult,
   TMethod extends HttpMethod,
-> = <
-  TValidateOutput extends boolean = true,
-  TOnError extends AnyProcedureOnError = ExtractProcedureSharedRouteOnError<TDefaults>,
-  TOnValidationError extends AnyProcedureValidationErrorHandler | undefined =
-    ExtractProcedureSharedRouteOnValidationError<TDefaults>,
->(
-  ...args: ProcedureNextRouteTerminalArgs<
+> = {
+  <
+    TValidateOutput extends boolean = true,
+    TOnError extends AnyProcedureOnError = ExtractProcedureSharedRouteOnError<TDefaults>,
+    TOnValidationError extends AnyProcedureValidationErrorHandler | undefined =
+      | AnyProcedureValidationErrorHandler
+      | undefined,
+  >(
+    options: ProcedureNextRouteTerminalOptions<
+      Procedure<
+        TDefinition,
+        TContext,
+        TOutput,
+        THandler,
+        TDefaults,
+        TErrorCatalog,
+        TMiddlewareTerminalResult
+      >,
+      TMethod,
+      TValidateOutput,
+      TDefaults,
+      TOnError,
+      TOnValidationError
+    > & { onValidationError: TOnValidationError },
+  ): NextRouteExports<
     Procedure<
       TDefinition,
       TContext,
@@ -914,25 +933,47 @@ type ProcedureNextRouteMethod<
     >,
     TMethod,
     TValidateOutput,
-    TDefaults,
     TOnError,
     TOnValidationError
-  >
-) => NextRouteExports<
-  Procedure<
-    TDefinition,
-    TContext,
-    TOutput,
-    THandler,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult
-  >,
-  TMethod,
-  TValidateOutput,
-  TOnError,
-  TOnValidationError
->;
+  >;
+  <
+    TValidateOutput extends boolean = true,
+    TOnError extends AnyProcedureOnError = ExtractProcedureSharedRouteOnError<TDefaults>,
+    TOnValidationError extends AnyProcedureValidationErrorHandler | undefined =
+      ExtractProcedureSharedRouteOnValidationError<TDefaults>,
+  >(
+    ...args: ProcedureNextRouteTerminalArgs<
+      Procedure<
+        TDefinition,
+        TContext,
+        TOutput,
+        THandler,
+        TDefaults,
+        TErrorCatalog,
+        TMiddlewareTerminalResult
+      >,
+      TMethod,
+      TValidateOutput,
+      TDefaults,
+      TOnError,
+      TOnValidationError
+    >
+  ): NextRouteExports<
+    Procedure<
+      TDefinition,
+      TContext,
+      TOutput,
+      THandler,
+      TDefaults,
+      TErrorCatalog,
+      TMiddlewareTerminalResult
+    >,
+    TMethod,
+    TValidateOutput,
+    TOnError,
+    TOnValidationError
+  >;
+};
 
 type ProcedureRouteTerminalMethods<
   TDefinition extends ProcedureDefinition,
@@ -2378,6 +2419,29 @@ const createProcedureBuilder = <
  * Prefer exporting one app-level preset, such as `appRouteProcedure`, and then continuing the
  * builder chain in each `route.ts` file.
  */
+export function createRouteProcedure<
+  const TErrorCatalog extends RpcErrorCatalog,
+  const TOnError extends ProcedureOnError<ProcedureOnErrorResult, DefineRpcErrors<TErrorCatalog>>,
+>(
+  options: CreateRouteProcedureOptions<TErrorCatalog, TOnError, undefined> & {
+    errors: TErrorCatalog;
+  },
+): ProcedureBuilder<
+  EmptyProcedureDefinition,
+  Record<never, never>,
+  ProcedureSharedRouteDefaults<DefineRpcErrors<TErrorCatalog>, TOnError, undefined>,
+  DefineRpcErrors<TErrorCatalog>
+>;
+export function createRouteProcedure<
+  const TOnError extends ProcedureOnError<ProcedureOnErrorResult, DefaultRpcErrorCatalog>,
+>(
+  options: Omit<CreateRouteProcedureOptions<DefaultRpcErrorCatalog, TOnError, undefined>, "errors">,
+): ProcedureBuilder<
+  EmptyProcedureDefinition,
+  Record<never, never>,
+  ProcedureSharedRouteDefaults<DefaultRpcErrorCatalog, TOnError, undefined>,
+  DefaultRpcErrorCatalog
+>;
 export function createRouteProcedure<
   const TErrorCatalog extends RpcErrorCatalog,
   const TOnError extends ProcedureOnError<ProcedureOnErrorResult, DefineRpcErrors<TErrorCatalog>>,

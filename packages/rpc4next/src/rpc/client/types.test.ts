@@ -465,3 +465,201 @@ describe("route handler response inference", () => {
     expectTypeOf<Awaited<ReturnType<ClientResponse<typeof GET>["json"]>>>().toBeUnknown();
   });
 });
+
+describe("route preset validation hook inference", () => {
+  it("preserves exact response types for omitted shared hooks", () => {
+    const { GET } = createRouteProcedure({
+      onError: (_error, { response }) => response.error("INTERNAL_SERVER_ERROR"),
+    })
+      .forRoute({ pathname: "/api/example", params: {} } as ProcedureRouteContract<
+        "/api/example",
+        Record<never, never>
+      >)
+
+      .handle(({ response }) => response.json({ ok: true as const }))
+      .get();
+
+    type Server = Awaited<ReturnType<typeof GET>>;
+    type Result = ClientResponse<typeof GET>;
+    expectTypeOf<Server["status"]>().toEqualTypeOf<200 | 500>();
+    expectTypeOf<Result["status"]>().toEqualTypeOf<200 | 500>();
+    expectTypeOf<Extract<Result, { status: 200 }>>().toEqualTypeOf<
+      TypedRpcResponse<{ ok: true }, 200, "application/json">
+    >();
+    const checkNarrowing = async (result: Result) => {
+      if (result.ok) {
+        expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
+      }
+    };
+    void checkNarrowing;
+  });
+
+  it("preserves exact response types for explicit undefined shared hooks", () => {
+    const { GET } = createRouteProcedure({
+      onError: (_error, { response }) => response.error("INTERNAL_SERVER_ERROR"),
+      onValidationError: undefined,
+    })
+      .forRoute({ pathname: "/api/example", params: {} } as ProcedureRouteContract<
+        "/api/example",
+        Record<never, never>
+      >)
+
+      .handle(({ response }) => response.json({ ok: true as const }))
+      .get();
+
+    type Server = Awaited<ReturnType<typeof GET>>;
+    type Result = ClientResponse<typeof GET>;
+    expectTypeOf<Server["status"]>().toEqualTypeOf<200 | 500>();
+    expectTypeOf<Result["status"]>().toEqualTypeOf<200 | 500>();
+    expectTypeOf<Extract<Result, { status: 200 }>>().toEqualTypeOf<
+      TypedRpcResponse<{ ok: true }, 200, "application/json">
+    >();
+    const checkNarrowing = async (result: Result) => {
+      if (result.ok) {
+        expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
+      }
+    };
+    void checkNarrowing;
+  });
+
+  it("preserves exact response types for omitted hooks with catalog overrides", () => {
+    const { GET } = createRouteProcedure({
+      errors: { BAD_REQUEST: { status: 422 }, INTERNAL_SERVER_ERROR: { status: 503 } },
+      onError: (_error, { response }) => response.error("INTERNAL_SERVER_ERROR"),
+    })
+      .forRoute({ pathname: "/api/example", params: {} } as ProcedureRouteContract<
+        "/api/example",
+        Record<never, never>
+      >)
+      .query(z.object({ id: z.string() }))
+      .output(z.object({ ok: z.literal(true) }))
+      .handle(({ response }) => response.json({ ok: true as const }))
+      .get();
+
+    type Server = Awaited<ReturnType<typeof GET>>;
+    type Result = ClientResponse<typeof GET>;
+    expectTypeOf<Server["status"]>().toEqualTypeOf<200 | 422 | 503>();
+    expectTypeOf<Result["status"]>().toEqualTypeOf<200 | 422 | 503>();
+    expectTypeOf<Extract<Result, { status: 200 }>>().toEqualTypeOf<
+      TypedRpcResponse<{ ok: true }, 200, "application/json">
+    >();
+    const checkNarrowing = async (result: Result) => {
+      if (result.ok) {
+        expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
+      }
+    };
+    void checkNarrowing;
+  });
+
+  it("preserves exact response types for inline synchronous shared hooks", () => {
+    const { GET } = createRouteProcedure({
+      onError: (_error, { response }) => response.error("INTERNAL_SERVER_ERROR"),
+      onValidationError: ({ response }) => response.text("invalid", 409),
+    })
+      .forRoute({ pathname: "/api/example", params: {} } as ProcedureRouteContract<
+        "/api/example",
+        Record<never, never>
+      >)
+
+      .handle(({ response }) => response.json({ ok: true as const }))
+      .get();
+
+    type Server = Awaited<ReturnType<typeof GET>>;
+    type Result = ClientResponse<typeof GET>;
+    expectTypeOf<Server["status"]>().toEqualTypeOf<200 | 409 | 500>();
+    expectTypeOf<Result["status"]>().toEqualTypeOf<200 | 409 | 500>();
+    expectTypeOf<Extract<Result, { status: 200 }>>().toEqualTypeOf<
+      TypedRpcResponse<{ ok: true }, 200, "application/json">
+    >();
+    const checkNarrowing = async (result: Result) => {
+      if (result.ok) {
+        expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
+      }
+    };
+    void checkNarrowing;
+  });
+
+  it("preserves exact response types for inline asynchronous shared hooks with catalog overrides", () => {
+    const { GET } = createRouteProcedure({
+      errors: { BAD_REQUEST: { status: 422 }, INTERNAL_SERVER_ERROR: { status: 503 } },
+      onError: (_error, { response }) => response.error("INTERNAL_SERVER_ERROR"),
+      onValidationError: async ({ response }) => response.text("invalid", 409),
+    })
+      .forRoute({ pathname: "/api/example", params: {} } as ProcedureRouteContract<
+        "/api/example",
+        Record<never, never>
+      >)
+
+      .handle(({ response }) => response.json({ ok: true as const }))
+      .get();
+
+    type Server = Awaited<ReturnType<typeof GET>>;
+    type Result = ClientResponse<typeof GET>;
+    expectTypeOf<Server["status"]>().toEqualTypeOf<200 | 409 | 503>();
+    expectTypeOf<Result["status"]>().toEqualTypeOf<200 | 409 | 503>();
+    expectTypeOf<Extract<Result, { status: 200 }>>().toEqualTypeOf<
+      TypedRpcResponse<{ ok: true }, 200, "application/json">
+    >();
+    const checkNarrowing = async (result: Result) => {
+      if (result.ok) {
+        expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
+      }
+    };
+    void checkNarrowing;
+  });
+
+  it("preserves exact response types for method hooks after omitted shared hooks", () => {
+    const { GET } = createRouteProcedure({
+      onError: (_error, { response }) => response.error("INTERNAL_SERVER_ERROR"),
+    })
+      .forRoute({ pathname: "/api/example", params: {} } as ProcedureRouteContract<
+        "/api/example",
+        Record<never, never>
+      >)
+      .query(z.object({ id: z.string() }))
+      .handle(({ response }) => response.json({ ok: true as const }))
+      .get({ onValidationError: ({ response }) => response.text("invalid", 409) });
+
+    type Server = Awaited<ReturnType<typeof GET>>;
+    type Result = ClientResponse<typeof GET>;
+    expectTypeOf<Server["status"]>().toEqualTypeOf<200 | 400 | 409 | 500>();
+    expectTypeOf<Result["status"]>().toEqualTypeOf<200 | 400 | 409 | 500>();
+    expectTypeOf<Extract<Result, { status: 200 }>>().toEqualTypeOf<
+      TypedRpcResponse<{ ok: true }, 200, "application/json">
+    >();
+    const checkNarrowing = async (result: Result) => {
+      if (result.ok) {
+        expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
+      }
+    };
+    void checkNarrowing;
+  });
+
+  it("preserves exact response types for method hooks replacing shared hooks", () => {
+    const { GET } = createRouteProcedure({
+      onError: (_error, { response }) => response.error("INTERNAL_SERVER_ERROR"),
+      onValidationError: ({ response }) => response.text("shared", 422),
+    })
+      .forRoute({ pathname: "/api/example", params: {} } as ProcedureRouteContract<
+        "/api/example",
+        Record<never, never>
+      >)
+
+      .handle(({ response }) => response.json({ ok: true as const }))
+      .get({ onValidationError: ({ response }) => response.text("local", 409) });
+
+    type Server = Awaited<ReturnType<typeof GET>>;
+    type Result = ClientResponse<typeof GET>;
+    expectTypeOf<Server["status"]>().toEqualTypeOf<200 | 409 | 500>();
+    expectTypeOf<Result["status"]>().toEqualTypeOf<200 | 409 | 500>();
+    expectTypeOf<Extract<Result, { status: 200 }>>().toEqualTypeOf<
+      TypedRpcResponse<{ ok: true }, 200, "application/json">
+    >();
+    const checkNarrowing = async (result: Result) => {
+      if (result.ok) {
+        expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
+      }
+    };
+    void checkNarrowing;
+  });
+});
