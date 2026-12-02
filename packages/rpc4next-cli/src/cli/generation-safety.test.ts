@@ -61,6 +61,48 @@ describe("generation target safety", () => {
     cleanupTempDir(tmpDir);
   });
 
+  it.each([undefined, "test/generated/routes.ts"])(
+    "creates missing nested output parents with manifest %s",
+    (testManifestOutputPath) => {
+      const output = "src/new-rpc-output/nested/rpc.ts";
+      const parent = path.join(tmpDir, "src");
+      const options = { testManifestOutputPath };
+      const manifest = path.join(
+        tmpDir,
+        testManifestOutputPath ?? "src/new-rpc-output/nested/rpc-test-manifest.ts",
+      );
+      const mkdirSpy = vi.spyOn(fs, "mkdirSync");
+      const writeSpy = vi.spyOn(fs, "writeFileSync");
+
+      expect(handleCli("app", output, { ...options, check: true }, logger)).toBe(1);
+      expect(fs.existsSync(parent)).toBe(false);
+      expect(mkdirSpy).not.toHaveBeenCalled();
+      expect(writeSpy).not.toHaveBeenCalled();
+
+      expect(handleCli("app", output, options, logger)).toBe(0);
+      expect(fs.readFileSync(path.join(tmpDir, output), "utf8")).toContain("PathStructure");
+      expect(fs.readFileSync(manifest, "utf8")).toContain("testRoutes");
+
+      mkdirSpy.mockClear();
+      writeSpy.mockClear();
+      expect(handleCli("app", output, options, logger)).toBe(0);
+      expect(handleCli("app", output, { ...options, check: true }, logger)).toBe(0);
+      expect(mkdirSpy).not.toHaveBeenCalled();
+      expect(writeSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not create output parents when target validation fails", () => {
+    writeTree(tmpDir, { app: { c: { "contract.ts": "handwritten contract" } } });
+    const mkdirSpy = vi.spyOn(fs, "mkdirSync");
+
+    expect(handleCli("app", "src/new-output/rpc.ts", { paramsFile: "contract.ts" }, logger)).toBe(
+      1,
+    );
+    expect(fs.existsSync(path.join(tmpDir, "src"))).toBe(false);
+    expect(mkdirSpy).not.toHaveBeenCalled();
+  });
+
   it.each([false, true])("rejects reserved params filenames (check=%s)", (check) => {
     for (const paramsFile of ["route.ts", "page.tsx", "layout.js", "robots.ts"]) {
       writeTree(tmpDir, { app: { a: { [paramsFile]: "handwritten implementation" } } });

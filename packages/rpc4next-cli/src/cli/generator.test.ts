@@ -97,6 +97,7 @@ describe("generate", () => {
 
     vi.spyOn(fs, "existsSync").mockReturnValue(false);
     vi.spyOn(fs, "readFileSync").mockImplementation(() => "");
+    vi.spyOn(fs, "mkdirSync").mockImplementation(() => undefined);
     vi.spyOn(fs, "writeFileSync").mockImplementation(() => {});
 
     generate({
@@ -144,6 +145,7 @@ describe("generate", () => {
 
       return `${ROUTE_CONTRACT_GENERATED_MARKER}\ngenerated-type-content`;
     });
+    vi.spyOn(fs, "mkdirSync").mockImplementation(() => undefined);
     vi.spyOn(fs, "writeFileSync").mockImplementation(() => {});
 
     generate({
@@ -179,6 +181,7 @@ describe("generate", () => {
     vi.spyOn(fs, "readFileSync").mockReturnValue(
       `${ROUTE_CONTRACT_GENERATED_MARKER}\nstale-content`,
     );
+    vi.spyOn(fs, "mkdirSync").mockImplementation(() => undefined);
     vi.spyOn(fs, "writeFileSync").mockImplementation(() => {});
 
     generate({
@@ -271,6 +274,7 @@ describe("generate", () => {
 
       return ROUTE_CONTRACT_GENERATED_MARKER;
     });
+    vi.spyOn(fs, "mkdirSync").mockImplementation(() => undefined);
     vi.spyOn(fs, "writeFileSync").mockImplementation(() => {});
     vi.spyOn(fs, "readdirSync").mockReturnValue([]);
 
@@ -336,6 +340,7 @@ describe("generate", () => {
 
       return `${ROUTE_CONTRACT_GENERATED_MARKER}\nparams-type-1`;
     });
+    vi.spyOn(fs, "mkdirSync").mockImplementation(() => undefined);
     vi.spyOn(fs, "writeFileSync").mockImplementation(() => {});
     vi.spyOn(fs, "readdirSync").mockReturnValue([]);
 
@@ -753,6 +758,7 @@ describe("checkGenerated", () => {
 
       return ROUTE_CONTRACT_GENERATED_MARKER;
     });
+    vi.spyOn(fs, "mkdirSync").mockImplementation(() => undefined);
     vi.spyOn(fs, "writeFileSync").mockImplementation(() => {});
     vi.spyOn(fs, "readdirSync").mockReturnValue([]);
 
