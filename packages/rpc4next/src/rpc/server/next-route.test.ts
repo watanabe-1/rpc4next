@@ -8,7 +8,10 @@ import { createNextRoute as basecreateNextRoute } from "./next-route";
 import { defaultProcedureOnError } from "./on-error";
 import { createRouteProcedure, procedure } from "./procedure";
 import { getProcedureDefinition } from "./procedure-definition";
-import type { ProcedureRouteContract } from "./procedure-types";
+import type {
+  ProcedureRouteContract,
+  ProcedureValidationErrorHandlerResult,
+} from "./procedure-types";
 import type { StandardSchemaV1 } from "./standard-schema";
 
 const createNextRoute = <
@@ -465,6 +468,116 @@ describe("createNextRoute", () => {
     );
 
     expect(getProcedureDefinition(route)).toMatchObject({ method: "GET" });
+  });
+
+  it.each(["shared", "input", "method"] as const)(
+    "distinguishes empty responses from undefined in %s validation hooks",
+    async (scope) => {
+      const schema: StandardSchemaV1 = {
+        "~standard": {
+          version: 1,
+          vendor: "test",
+          validate: () => ({ issues: [{ message: "invalid input" }] }),
+        },
+      };
+      const results: ProcedureValidationErrorHandlerResult[] = [
+        undefined,
+        {},
+        { body: undefined },
+        { headers: {} },
+      ];
+      for (const target of ["query", "json", "formData"] as const) {
+        for (const result of results) {
+          for (const asyncHook of [false, true]) {
+            const hook = vi.fn<
+              () =>
+                | ProcedureValidationErrorHandlerResult
+                | Promise<ProcedureValidationErrorHandlerResult>
+            >(asyncHook ? async () => result : () => result);
+            const shared = vi.fn<() => Response>(
+              () => new Response("unexpected shared hook", { status: 418 }),
+            );
+            const onError = vi.fn<typeof defaultProcedureOnError>(defaultProcedureOnError);
+            const handler = vi.fn<() => { body: string }>(() => ({ body: "unexpected handler" }));
+            const laterMiddleware = vi.fn<() => undefined>(() => undefined);
+            const base = createRouteProcedure({
+              onError,
+              onValidationError: scope === "shared" ? hook : shared,
+            }).forRoute(staticRouteContract);
+            const inputOptions = scope === "input" ? { onValidationError: hook } : {};
+            const options = scope === "method" ? { onValidationError: hook } : {};
+            const route =
+              target === "query"
+                ? base.query(schema, inputOptions).use(laterMiddleware).handle(handler).get(options)
+                    .GET
+                : target === "json"
+                  ? base
+                      .json(schema, inputOptions)
+                      .use(laterMiddleware)
+                      .handle(handler)
+                      .post(options).POST
+                  : base
+                      .formData(schema, inputOptions)
+                      .use(laterMiddleware)
+                      .handle(handler)
+                      .post(options).POST;
+            const response = await route(
+              new NextRequest(
+                "http://localhost/api/test",
+                target === "query"
+                  ? {}
+                  : {
+                      method: "POST",
+                      body: target === "json" ? "{" : "invalid",
+                      headers: {
+                        "content-type":
+                          target === "json"
+                            ? "application/json"
+                            : "multipart/form-data; boundary=test",
+                      },
+                    },
+              ),
+              { params: Promise.resolve({}) },
+            );
+            expect(hook).toHaveBeenCalledOnce();
+            expect(shared).not.toHaveBeenCalled();
+            expect(laterMiddleware).not.toHaveBeenCalled();
+            expect(handler).not.toHaveBeenCalled();
+            expect(onError).not.toHaveBeenCalled();
+            expect(response.status).toBe(result === undefined ? 400 : 200);
+            expect(response.body === null).toBe(result !== undefined);
+            const body = await response.text();
+            expect(result === undefined ? JSON.parse(body).error.code : body).toBe(
+              result === undefined ? "BAD_REQUEST" : "",
+            );
+          }
+        }
+      }
+    },
+  );
+
+  it("infers empty validation-hook responses for shared and input hooks", () => {
+    const base = createRouteProcedure({
+      onError: defaultProcedureOnError,
+      onValidationError: () => ({}),
+    }).forRoute(staticRouteContract);
+    const schema: StandardSchemaV1 = {
+      "~standard": { version: 1, vendor: "test", validate: (value) => ({ value }) },
+    };
+    const shared = base
+      .query(schema)
+      .handle(() => ({ status: 204 as const }))
+      .get().GET;
+    const local = base
+      .query(schema, { onValidationError: async () => ({}) })
+      .handle(() => ({ status: 204 as const }))
+      .get().GET;
+    expectTypeOf<
+      Extract<Awaited<ReturnType<typeof shared>>, { status: 200 }>["status"]
+    >().toEqualTypeOf<200>();
+    expectTypeOf<
+      Extract<Awaited<ReturnType<typeof local>>, { status: 200 }>["status"]
+    >().toEqualTypeOf<200>();
   });
 
   it("serializes malformed JSON bodies as BAD_REQUEST errors", async () => {
