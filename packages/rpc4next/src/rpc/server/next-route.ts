@@ -57,7 +57,7 @@ const getStandardSchemaMessage = (issues: readonly StandardSchemaV1Issue[]) => {
 const isValidationTerminalResult = (
   value: ProcedureValidationErrorHandlerResult,
 ): value is Response | NextResponse | ProcedureResult => {
-  return value instanceof Response || isProcedureResult(value);
+  return value !== undefined;
 };
 
 const formDataToObject = (formData: FormData) => {

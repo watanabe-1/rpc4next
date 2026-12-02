@@ -766,8 +766,9 @@ shared default for custom branches.
 The hook also handles JSON and form-data body parsing failures. Its `kind` is
 `"parse"` for those failures and `"validation"` for schema failures; only the
 latter provides `value` and `issues`. Input-specific hooks take precedence over
-the shared hook. If the selected hook returns no response, the default
-`BAD_REQUEST` response is used. GET and HEAD body contract errors are not
+the shared hook. If the selected hook returns `undefined`, the default
+`BAD_REQUEST` response is used. Returning `{}` produces an empty 200 response.
+GET and HEAD body contract errors are not
 passed to this hook.
 
 ```ts
