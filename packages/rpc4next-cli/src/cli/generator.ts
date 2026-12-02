@@ -274,7 +274,7 @@ export const generate = ({
   ]);
 
   validateSnapshot?.();
-  if (writeFileIfChanged(outputPath, pathStructure)) {
+  if (writeFileIfChanged(outputPath, pathStructure, { ensureParentDir: true })) {
     logger.success(
       padMessage(
         "Path structure type",
