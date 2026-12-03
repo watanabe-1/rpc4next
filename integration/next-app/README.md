@@ -201,7 +201,15 @@ and `app/_rpc/route-procedure.ts` binds it with
 `createRpcValidationErrorHandler()` so input failures keep the recommended
 `BAD_REQUEST` envelope shape across route procedures.
 
-`app/response-handling/page.tsx` demonstrates the client side of that contract.
+`app/response-handling/page.tsx` demonstrates the client side of that contract:
+it reads success fields after checking `response.ok`, narrows forbidden errors by
+status to display `error.details.reason`, and selects the custom plan error by
+`error.code`. The guarded requests exercise success, forbidden, and plan-required
+responses from the same endpoint. `app/e2e-client/page.tsx` shows the same pattern
+in browser event handlers, with user and access-denied messages built from typed
+payload fields. Its formatting helper only serializes already-parsed bodies.
+`app/procedure-examples/page.tsx` is a diagnostic response preview; its generic
+`Response` reader is for displaying raw bodies, not a pattern for consuming typed data.
 Expected application errors are handled through typed `Response` branches with
 `response.ok`, `response.status`, and `response.json()`. Calling
 `response.json()` without an `ok` branch is allowed, but the inferred payload is

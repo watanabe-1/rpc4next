@@ -27,12 +27,8 @@ const initialResult: ResultState = {
   procedureForbidden: "idle",
 };
 
-const stringifyResponse = async (response: Response) => {
-  const contentType = response.headers.get("content-type") ?? "";
-  const body = contentType.includes("application/json")
-    ? await response.json()
-    : await response.text();
-
+// Only format bodies after the caller has read them with the generated response type.
+const formatResult = (response: { ok: boolean; status: number }, body: unknown) => {
   return JSON.stringify({
     ok: response.ok,
     status: response.status,
@@ -42,6 +38,8 @@ const stringifyResponse = async (response: Response) => {
 
 export default function E2eClientPage() {
   const [result, setResult] = useState<ResultState>(initialResult);
+  const [guardedMessage, setGuardedMessage] = useState("idle");
+  const [forbiddenMessage, setForbiddenMessage] = useState("idle");
   const runOnClick = (action: () => Promise<void>) => () => {
     void action();
   };
@@ -55,9 +53,21 @@ export default function E2eClientPage() {
           const response = await client.api.users._userId("browser-user").$get({
             url: { query: { includePosts: "true" } },
           });
-          const payload = await stringifyResponse(response);
+          if (!response.ok) {
+            const error = await response.json();
+            setResult((current) => ({ ...current, users: formatResult(response, error) }));
 
-          setResult((current) => ({ ...current, users: payload }));
+            return;
+          }
+          const user = await response.json();
+          setResult((current) => ({
+            ...current,
+            users: formatResult(response, {
+              ok: user.ok,
+              userId: user.userId,
+              includePosts: user.includePosts,
+            }),
+          }));
         })}
       >
         call users
@@ -68,9 +78,17 @@ export default function E2eClientPage() {
           const response = await client.api.posts.$post({
             body: { json: { title: "browser-title" } },
           });
-          const payload = await stringifyResponse(response);
+          if (!response.ok) {
+            const error = await response.json();
+            setResult((current) => ({ ...current, posts: formatResult(response, error) }));
 
-          setResult((current) => ({ ...current, posts: payload }));
+            return;
+          }
+          const post = await response.json();
+          setResult((current) => ({
+            ...current,
+            posts: formatResult(response, { ok: post.ok, title: post.title }),
+          }));
         })}
       >
         call posts
@@ -83,9 +101,17 @@ export default function E2eClientPage() {
               headers: { "x-integration-test": "browser-header" },
             },
           });
-          const payload = await stringifyResponse(response);
+          if (!response.ok) {
+            const error = await response.json();
+            setResult((current) => ({ ...current, requestMeta: formatResult(response, error) }));
 
-          setResult((current) => ({ ...current, requestMeta: payload }));
+            return;
+          }
+          const meta = await response.json();
+          setResult((current) => ({
+            ...current,
+            requestMeta: formatResult(response, { header: meta.header, session: meta.session }),
+          }));
         })}
       >
         call request-meta
@@ -96,9 +122,14 @@ export default function E2eClientPage() {
           const response = await client.api.users._userId("browser-user").$get({
             url: { query: { includePosts: "maybe" as unknown as "true" } },
           });
-          const payload = await stringifyResponse(response);
+          if (!response.ok) {
+            const error = await response.json();
+            setResult((current) => ({ ...current, invalidUsers: formatResult(response, error) }));
 
-          setResult((current) => ({ ...current, invalidUsers: payload }));
+            return;
+          }
+          const user = await response.json();
+          setResult((current) => ({ ...current, invalidUsers: formatResult(response, user) }));
         })}
       >
         call invalid users
@@ -116,9 +147,19 @@ export default function E2eClientPage() {
               },
             },
           });
-          const payload = await stringifyResponse(response);
+          if (!response.ok) {
+            const body = await response.json();
+            setGuardedMessage(`${body.error.code}: ${body.error.message}`);
+            setResult((current) => ({
+              ...current,
+              procedureGuarded: formatResult(response, body),
+            }));
 
-          setResult((current) => ({ ...current, procedureGuarded: payload }));
+            return;
+          }
+          const user = await response.json();
+          setGuardedMessage(`User ${user.userId}: ${user.role}, ${user.plan} plan`);
+          setResult((current) => ({ ...current, procedureGuarded: formatResult(response, user) }));
         })}
       >
         call guarded procedure
@@ -132,9 +173,28 @@ export default function E2eClientPage() {
               headers: { "x-demo-user": "browser-user" },
             },
           });
-          const payload = await stringifyResponse(response);
+          if (!response.ok) {
+            const body = await response.json();
+            if (body.error.code === "FORBIDDEN") {
+              setForbiddenMessage(
+                `Access denied: ${body.error.details?.reason ?? body.error.message}`,
+              );
+            } else {
+              setForbiddenMessage(`${body.error.code}: ${body.error.message}`);
+            }
+            setResult((current) => ({
+              ...current,
+              procedureForbidden: formatResult(response, body),
+            }));
 
-          setResult((current) => ({ ...current, procedureForbidden: payload }));
+            return;
+          }
+          const user = await response.json();
+          setForbiddenMessage(`User ${user.userId}: ${user.role}, ${user.plan} plan`);
+          setResult((current) => ({
+            ...current,
+            procedureForbidden: formatResult(response, user),
+          }));
         })}
       >
         call forbidden procedure
@@ -144,7 +204,9 @@ export default function E2eClientPage() {
       <pre data-testid="request-meta-result">{result.requestMeta}</pre>
       <pre data-testid="invalid-users-result">{result.invalidUsers}</pre>
       <pre data-testid="procedure-guarded-result">{result.procedureGuarded}</pre>
+      <p data-testid="procedure-guarded-message">{guardedMessage}</p>
       <pre data-testid="procedure-forbidden-result">{result.procedureForbidden}</pre>
+      <p data-testid="procedure-forbidden-message">{forbiddenMessage}</p>
     </main>
   );
 }
