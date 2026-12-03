@@ -107,7 +107,7 @@ describe("createNextRoute arktype integration", () => {
         .handle(async ({ query }) => {
           const _query: { page: string } = query;
 
-           _query;
+          _query;
 
           return {
             body: {

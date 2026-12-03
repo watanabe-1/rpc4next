@@ -491,7 +491,7 @@ describe("route preset validation hook inference", () => {
         expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
       }
     };
-     checkNarrowing;
+    checkNarrowing;
   });
 
   it("preserves exact response types for explicit undefined shared hooks", () => {
@@ -519,7 +519,7 @@ describe("route preset validation hook inference", () => {
         expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
       }
     };
-     checkNarrowing;
+    checkNarrowing;
   });
 
   it("preserves exact response types for omitted hooks with catalog overrides", () => {
@@ -548,7 +548,7 @@ describe("route preset validation hook inference", () => {
         expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
       }
     };
-     checkNarrowing;
+    checkNarrowing;
   });
 
   it("preserves exact response types for inline synchronous shared hooks", () => {
@@ -576,7 +576,7 @@ describe("route preset validation hook inference", () => {
         expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
       }
     };
-     checkNarrowing;
+    checkNarrowing;
   });
 
   it("preserves exact response types for inline asynchronous shared hooks with catalog overrides", () => {
@@ -605,7 +605,7 @@ describe("route preset validation hook inference", () => {
         expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
       }
     };
-     checkNarrowing;
+    checkNarrowing;
   });
 
   it("preserves exact response types for method hooks after omitted shared hooks", () => {
@@ -632,7 +632,7 @@ describe("route preset validation hook inference", () => {
         expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
       }
     };
-     checkNarrowing;
+    checkNarrowing;
   });
 
   it("preserves exact response types for method hooks replacing shared hooks", () => {
@@ -660,6 +660,6 @@ describe("route preset validation hook inference", () => {
         expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
       }
     };
-     checkNarrowing;
+    checkNarrowing;
   });
 });

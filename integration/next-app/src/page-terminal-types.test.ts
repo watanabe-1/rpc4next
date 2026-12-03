@@ -21,7 +21,7 @@ describe("page terminal inference through the public API", () => {
           // @ts-expect-error context added after the cache check may be absent
           ctx.name.toUpperCase();
         };
-         unsafe;
+        unsafe;
 
         return "name" in data ? data.name.toUpperCase() : "cached";
       });

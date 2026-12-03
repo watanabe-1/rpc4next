@@ -225,14 +225,14 @@ describe("integration next-app generated RPC type coverage", () => {
     const _procedureFormDataArgFromExpected: ProcedureFormDataArg =
       {} as ExpectedProcedureFormDataArg;
 
-     _postsArgFromActual;
-     _postsArgFromExpected;
-     _requestMetaArgFromActual;
-     _requestMetaArgFromExpected;
-     _procedureSubmitArgFromActual;
-     _procedureSubmitArgFromExpected;
-     _procedureFormDataArgFromActual;
-     _procedureFormDataArgFromExpected;
+    _postsArgFromActual;
+    _postsArgFromExpected;
+    _requestMetaArgFromActual;
+    _requestMetaArgFromExpected;
+    _procedureSubmitArgFromActual;
+    _procedureSubmitArgFromExpected;
+    _procedureFormDataArgFromActual;
+    _procedureFormDataArgFromExpected;
   });
 
   it("exports compact RPC inference utility types", () => {
@@ -400,10 +400,10 @@ describe("integration next-app generated RPC type coverage", () => {
       session: string;
     }>();
 
-     _createPostInputFromActual;
-     _createPostInputFromExpected;
-     _createPostPayloadFromActual;
-     _createPostPayloadFromExpected;
+    _createPostInputFromActual;
+    _createPostInputFromExpected;
+    _createPostPayloadFromActual;
+    _createPostPayloadFromExpected;
   });
 
   it("aligns compact response inference with successful JSON payloads", async () => {
@@ -460,8 +460,8 @@ describe("integration next-app generated RPC type coverage", () => {
       {} as ExpectedCreatePostMutationPayload;
     expectTypeOf<typeof createPostPayload>().toEqualTypeOf<CreatePostPayload>();
 
-     _createPostMutationPayloadFromActual;
-     _createPostMutationPayloadFromExpected;
+    _createPostMutationPayloadFromActual;
+    _createPostMutationPayloadFromExpected;
   });
 
   it("keeps typed response JSON readable before and after narrowing", () => {
@@ -497,7 +497,7 @@ describe("integration next-app generated RPC type coverage", () => {
         const payload = await response.json();
         const _forbiddenPayload: GuardedForbiddenPayload = payload;
         expectTypeOf<typeof payload>().toEqualTypeOf<ExpectedGuardedForbiddenPayload>();
-         _forbiddenPayload;
+        _forbiddenPayload;
 
         return;
       }
@@ -505,18 +505,18 @@ describe("integration next-app generated RPC type coverage", () => {
       if (!response.ok) {
         const payload = await response.json();
         const _errorPayload: GuardedErrorPayload = payload;
-         _errorPayload;
+        _errorPayload;
 
         return;
       }
 
       const payload = await response.json();
       const _successPayload: GuardedSuccessPayload = payload;
-       _successPayload;
-       _unbranchedPayload;
+      _successPayload;
+      _unbranchedPayload;
     };
 
-     _assertResponseNarrowing;
+    _assertResponseNarrowing;
   });
 
   it("types React Query options from generated RPC methods", () => {
