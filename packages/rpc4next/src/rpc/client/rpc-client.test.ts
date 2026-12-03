@@ -961,7 +961,7 @@ describe("createRpcClient", () => {
 
       // @ts-expect-error generated schema version must match the runtime client
       type StalePathStructure = RpcGeneratedPathStructure<RpcEndpoint, 1>;
-      void (null as unknown as StalePathStructure);
+       (null as unknown as StalePathStructure);
 
       const customFetch = async (_: RequestInfo | URL, __?: RequestInit) => {
         return new Response();
@@ -1000,22 +1000,22 @@ describe("createRpcClient", () => {
 
       expectTypeOf(incloudErrResponse).toExtend<Response>();
       type JsonOrTextGetJson = Awaited<ReturnType<(typeof incloudErrResponse)["json"]>>;
-      void (null as unknown as JsonOrTextGetJson);
+       (null as unknown as JsonOrTextGetJson);
 
       if (incloudErrResponse.ok) {
         const _response: Response = incloudErrResponse;
         const _json = incloudErrResponse.json;
         const _text = incloudErrResponse.text;
-        void _response;
-        void _json;
-        void _text;
+         _response;
+         _json;
+         _text;
       } else {
         const _response: Response = incloudErrResponse;
         const _json = incloudErrResponse.json;
         const _text = incloudErrResponse.text;
-        void _response;
-        void _json;
-        void _text;
+         _response;
+         _json;
+         _text;
       }
 
       const _defaultResponse = await client.api.hoge._bar("value").$get();
@@ -1052,14 +1052,14 @@ describe("createRpcClient", () => {
       });
       const headerDelete = headerClient.api.hoge._foo("test")._bar("fetch").$delete;
       type HeaderEchoJson = Awaited<ReturnType<Awaited<ReturnType<typeof headerDelete>>["json"]>>;
-      void (null as unknown as HeaderEchoJson);
+       (null as unknown as HeaderEchoJson);
 
       const onErrorResponse = await client.api.hoge.onError.$get();
       const _onErrorTypedResponse: Response = onErrorResponse;
 
-      void _defaultResponseFromActual;
-      void _validationTypedResponse;
-      void _onErrorTypedResponse;
+       _defaultResponseFromActual;
+       _validationTypedResponse;
+       _onErrorTypedResponse;
     });
   });
 });

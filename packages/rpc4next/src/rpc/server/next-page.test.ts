@@ -229,7 +229,7 @@ describe("createNextPage", () => {
           // @ts-expect-error later middleware may not have executed
           context.ctx.name.toUpperCase();
         };
-        void unsafe;
+         unsafe;
         if ("name" in context.data) return context.data.name.toUpperCase();
 
         return "cached";
@@ -292,7 +292,7 @@ describe("createNextPage", () => {
             data.name.toUpperCase();
           }
         };
-        void unsafe;
+         unsafe;
 
         return data;
       },
@@ -330,7 +330,7 @@ describe("createNextPage", () => {
           // @ts-expect-error output parsing does not execute skipped context middleware
           ctx.name.toUpperCase();
         };
-        void unsafe;
+         unsafe;
 
         return data.length;
       });
@@ -351,15 +351,15 @@ describe("createNextPage", () => {
         expectTypeOf(context.ctx.requestId).toBeString();
         const unsafe = () => {
           // @ts-expect-error the first exit precedes the first context extension
-          void context.ctx.first;
+           context.ctx.first;
           // @ts-expect-error a terminal result's ctx extension is not applied
-          void context.ctx.ignored;
+           context.ctx.ignored;
           // @ts-expect-error the final context middleware may be skipped
-          void context.ctx.last;
+           context.ctx.last;
           // @ts-expect-error builder pages do not expose data
-          void context.data;
+           context.data;
         };
-        void unsafe;
+         unsafe;
 
         return context.ctx.requestId;
       });
@@ -613,8 +613,8 @@ describe("createNextPage", () => {
         const _data: { id: string; tab: "info" | "comments"; requestId: string } = data;
         const _ctx: object = ctx;
 
-        void _data;
-        void _ctx;
+         _data;
+         _ctx;
 
         return `${data.id}:${data.tab}:${data.requestId}`;
       },

@@ -2599,8 +2599,8 @@ const internalProcedure = createProcedureBuilder<
 
 const { defaults: _defaults, errors: _errors, ...bareProcedure } = internalProcedure;
 
-void _defaults;
-void _errors;
+ _defaults;
+ _errors;
 
 /** Bare procedure builder for route-local composition without shared presets. */
 export const procedure = bareProcedure as BareProcedureBuilder;

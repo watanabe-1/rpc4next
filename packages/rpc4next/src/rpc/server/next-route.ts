@@ -119,7 +119,7 @@ const getContractValue = async (
         value: await request.json(),
       };
     } catch (error) {
-      void error;
+       error;
 
       return {
         ok: false as const,
@@ -135,7 +135,7 @@ const getContractValue = async (
         value: formDataToObject(await request.formData()),
       };
     } catch (error) {
-      void error;
+       error;
 
       return {
         ok: false as const,

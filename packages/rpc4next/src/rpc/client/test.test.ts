@@ -241,7 +241,7 @@ describe("createRpcTestPageClient", () => {
       // @ts-expect-error Page identifiers come from the manifest.
       client.page("missing");
     };
-    void checkPageTypes;
+     checkPageTypes;
     await expect(renderTeam({ params: { id: "a" }, query: { team: "x" } })).resolves.toEqual({
       team: "x",
     });
