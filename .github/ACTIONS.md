@@ -47,38 +47,76 @@ with repository permissions. They only read PR metadata and call the GitHub API;
 they must not check out or execute PR code. Their shared workflows check the bot
 identity, repository, default branch, and draft state before approving.
 
-The repository Actions policy request is stored in
-[`actions-policies/bot-pr-events.json`](actions-policies/bot-pr-events.json). It
-allows only `pull_request_target` for those two exact workflow paths. Other
-workflows are outside this exception. Keep the exception scoped when adding or
-renaming workflows, and review shared workflow changes before updating their SHA.
+### Manual GitHub setting
 
-This JSON file documents the desired setting; GitHub does not apply it from Git.
-A repository administrator must apply it through **Settings > Actions > Policies**
-or the Actions policies API. First list the existing policies:
+This policy is managed in GitHub, not loaded from repository files. Editing or
+merging this document does not change the setting.
+
+A repository administrator can inspect the
+[bot PR approval policy](https://github.com/watanabe-1/rpc4next/settings/actions/rules/20632)
+under **Settings > Actions > Policies**. If that policy has been deleted, find or
+create a policy named **Allow bot PR approval events** there. Inspect existing
+policies first to avoid duplicates.
+
+Set enforcement to **active** and allow `pull_request_target` for exactly these
+workflow paths, with no excluded paths:
+
+- `.github/workflows/dependabot-auto-merge.yml`
+- `.github/workflows/renovate-auto-approve.yml`
+
+Other workflows are outside this exception. Keep the exception scoped when adding
+or renaming workflows, and review shared workflow changes before updating their
+SHA. Save the policy in GitHub, then read it back to verify the setting.
+
+### API reference
+
+To inspect the policies through the API:
 
 ```sh
 gh api repos/watanabe-1/rpc4next/actions/policies
 ```
 
-If the named policy does not exist, create it from the repository root:
+Read the named policy by its ID (currently `20632`):
 
 ```sh
-gh api --method POST repos/watanabe-1/rpc4next/actions/policies \
-  --input .github/actions-policies/bot-pr-events.json
+gh api repos/watanabe-1/rpc4next/actions/policies/20632
 ```
 
-If it already exists, inspect its current rules and update that policy by ID
-instead of creating a duplicate:
+The following is a reference request body for the Actions policies API, not an
+automatically applied repository configuration. To apply it through the API, use
+`POST /repos/watanabe-1/rpc4next/actions/policies` if the named policy does not
+exist, or `PUT /repos/watanabe-1/rpc4next/actions/policies/POLICY_ID` to update the
+existing policy after inspecting its current rules.
 
-```sh
-gh api --method PUT repos/watanabe-1/rpc4next/actions/policies/POLICY_ID \
-  --input .github/actions-policies/bot-pr-events.json
+```json
+{
+  "name": "Allow bot PR approval events",
+  "enforcement": "active",
+  "conditions": {
+    "workflow_path": {
+      "include": [
+        ".github/workflows/dependabot-auto-merge.yml",
+        ".github/workflows/renovate-auto-approve.yml"
+      ],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "restrict_action_events",
+      "parameters": {
+        "allowed_events": ["pull_request_target"]
+      }
+    }
+  ]
+}
 ```
 
-Read the policy back and verify its enforcement, exact workflow paths, and event
-allowlist. Other applicable policies still need to permit the run. Do not disable
-repository-wide protections to make this exception work.
+After saving, read the policy back and verify its enforcement, exact workflow
+paths, and event allowlist. Other applicable policies still need to permit the
+run. Do not disable repository-wide protections to make this exception work.
+
+### Verify or revoke the exception
 
 For a blocked run, open its **Summary > Annotations**. A policy denial can cause
 `startup_failure` before any job or log is created. After applying the policy,
