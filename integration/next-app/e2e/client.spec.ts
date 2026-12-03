@@ -71,6 +71,9 @@ test.describe("integration next-app rpc4next browser client e2e", () => {
     await page.goto("/e2e-client");
 
     await page.getByRole("button", { name: "call guarded procedure" }).click();
+    await expect(page.getByTestId("procedure-guarded-message")).toHaveText(
+      "User browser-user: editor, pro plan",
+    );
     await expect(page.getByTestId("procedure-guarded-result")).toHaveText(
       JSON.stringify({
         ok: true,
@@ -90,6 +93,9 @@ test.describe("integration next-app rpc4next browser client e2e", () => {
     );
 
     await page.getByRole("button", { name: "call forbidden procedure" }).click();
+    await expect(page.getByTestId("procedure-forbidden-message")).toHaveText(
+      "Access denied: editor_only",
+    );
     await expect(page.getByTestId("procedure-forbidden-result")).toContainText('"status":403');
     await expect(page.getByTestId("procedure-forbidden-result")).toContainText(
       '"code":"FORBIDDEN"',

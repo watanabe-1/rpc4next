@@ -227,9 +227,20 @@ test.describe("integration next-app e2e", () => {
     await expect(response.text()).resolves.toBe("procedure-response-text:playwright");
   });
 
-  test("response page renders file download metadata", async ({ page }) => {
+  test("response page renders typed success, error branches, and file download metadata", async ({
+    page,
+  }) => {
     await page.goto("/response-handling");
 
+    await expect(
+      page.getByText("User demo-user: posts true, source procedure-contract"),
+    ).toBeVisible();
+    await expect(page.getByText("FORBIDDEN: defaults_formatter", { exact: true })).toBeVisible();
+    await expect(page.getByText("User demo-user: editor, pro plan, drafts true")).toBeVisible();
+    await expect(page.getByText("Access denied: editor_only", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Upgrade required: plan_upgrade_required", { exact: true }),
+    ).toBeVisible();
     await expect(page.getByRole("heading", { name: "File download response" })).toBeVisible();
     await expect(page.getByText(/users\.csv/)).toBeVisible();
     await expect(page.getByText('"contentType": "text/csv"')).toBeVisible();
