@@ -23,6 +23,42 @@ test("basePath applies to RPC requests and Next.js navigation", async ({ page })
   await expect(page.getByText("grouped-user:demo-user")).toBeVisible();
 });
 
+test("browser RPC requests include basePath for GET and POST", async ({ page }) => {
+  await page.goto("/docs/e2e-client");
+
+  const [usersResponse] = await Promise.all([
+    page.waitForResponse("**/api/users/browser-user?includePosts=true"),
+    page.getByRole("button", { name: "call users", exact: true }).click(),
+  ]);
+  expect(usersResponse.url()).toBe(
+    "http://127.0.0.1:3101/docs/api/users/browser-user?includePosts=true",
+  );
+  expect(usersResponse.request().method()).toBe("GET");
+  expect(usersResponse.status()).toBe(200);
+  await expect(page.getByTestId("users-result")).toHaveText(
+    JSON.stringify({
+      ok: true,
+      status: 200,
+      body: { ok: true, userId: "browser-user", includePosts: true },
+    }),
+  );
+
+  const [postsResponse] = await Promise.all([
+    page.waitForResponse("**/api/posts"),
+    page.getByRole("button", { name: "call posts", exact: true }).click(),
+  ]);
+  expect(postsResponse.url()).toBe("http://127.0.0.1:3101/docs/api/posts");
+  expect(postsResponse.request().method()).toBe("POST");
+  expect(postsResponse.status()).toBe(201);
+  await expect(page.getByTestId("posts-result")).toHaveText(
+    JSON.stringify({
+      ok: true,
+      status: 201,
+      body: { ok: true, title: "browser-title" },
+    }),
+  );
+});
+
 test("rewrites serve aliases without changing generated URLs", async ({ request }) => {
   const client = createRpcClient<PathStructure>("http://127.0.0.1:3101/docs");
   expect(client.api.users._userId("demo-user").$url().path).toBe(
