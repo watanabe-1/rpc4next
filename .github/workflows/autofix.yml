@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   autofix:
-    uses: watanabe-1/github-actions-common/.github/workflows/autofix.yml@7259e09bb91f1cc32906f9b98f8db0e5a60c4571 # v1.2.8
+    uses: watanabe-1/github-actions-common/.github/workflows/autofix.yml@ab2a5608f4aea0504e405044671d5438da5fe3d9 # v1.2.10
     permissions:
       contents: write
       pull-requests: write
