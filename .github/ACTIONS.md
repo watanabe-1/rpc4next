@@ -38,3 +38,61 @@ together for workflows already recorded in the lockfile.
 External reusable workflows (`jobs.<job>.uses`) remain pinned to full commit SHAs.
 Their internal action dependencies need a lockfile in the source repository;
 this repository's lockfile does not cover them.
+
+## Bot PR approval event policy
+
+GitHub blocks `pull_request_target` in public repositories by default. The
+Dependabot and Renovate approval workflows need this event to approve bot PRs
+with repository permissions. They only read PR metadata and call the GitHub API;
+they must not check out or execute PR code. Their shared workflows check the bot
+identity, repository, default branch, and draft state before approving.
+
+The repository Actions policy request is stored in
+[`actions-policies/bot-pr-events.json`](actions-policies/bot-pr-events.json). It
+allows only `pull_request_target` for those two exact workflow paths. Other
+workflows are outside this exception. Keep the exception scoped when adding or
+renaming workflows, and review shared workflow changes before updating their SHA.
+
+This JSON file documents the desired setting; GitHub does not apply it from Git.
+A repository administrator must apply it through **Settings > Actions > Policies**
+or the Actions policies API. First list the existing policies:
+
+```sh
+gh api repos/watanabe-1/rpc4next/actions/policies
+```
+
+If the named policy does not exist, create it from the repository root:
+
+```sh
+gh api --method POST repos/watanabe-1/rpc4next/actions/policies \
+  --input .github/actions-policies/bot-pr-events.json
+```
+
+If it already exists, inspect its current rules and update that policy by ID
+instead of creating a duplicate:
+
+```sh
+gh api --method PUT repos/watanabe-1/rpc4next/actions/policies/POLICY_ID \
+  --input .github/actions-policies/bot-pr-events.json
+```
+
+Read the policy back and verify its enforcement, exact workflow paths, and event
+allowlist. Other applicable policies still need to permit the run. Do not disable
+repository-wide protections to make this exception work.
+
+For a blocked run, open its **Summary > Annotations**. A policy denial can cause
+`startup_failure` before any job or log is created. After applying the policy,
+re-run the blocked bot approval workflow and check its result and the PR reviews.
+If re-running is unavailable, use a normal supported PR event rather than closing
+and reopening the PR. Re-running approval may allow an already enrolled PR to
+merge once all branch rules pass; do not bypass required checks or reviews.
+
+To revoke this exception, delete the named policy in Settings or through the API
+after checking its ID and current contents. List the remaining applicable policies
+and confirm that none permits `pull_request_target` for these paths, so GitHub's
+default restriction applies again. Removing the exception does not remove reviews
+already submitted or cancel auto-merge already enabled on a PR.
+
+See GitHub's documentation on
+[`pull_request_target` protections](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target)
+and [workflow execution policies](https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution).
