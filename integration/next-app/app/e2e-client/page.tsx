@@ -5,7 +5,9 @@ import { createRpcClient } from "rpc4next/client";
 
 import type { PathStructure } from "../../src/generated/rpc";
 
-const client = createRpcClient<PathStructure>("", { cookieMode: "managed" });
+const client = createRpcClient<PathStructure>(process.env.NEXT_PUBLIC_RPC_BASE_PATH ?? "", {
+  cookieMode: "managed",
+});
 
 type ResultState = {
   users: string;
