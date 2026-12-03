@@ -6,24 +6,24 @@ workflows:
     '.github/workflows/autofix.yml': []
     '.github/workflows/bun-test.yml':
         - 'actions/checkout@v7.0.1'
-        - 'watanabe-1/github-actions-common@v1.2.8'
+        - 'watanabe-1/github-actions-common@v1.2.10'
     '.github/workflows/dependabot-auto-merge.yml': []
     '.github/workflows/e2e-test.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
-        - 'watanabe-1/github-actions-common@v1.2.8'
+        - 'watanabe-1/github-actions-common@v1.2.10'
     '.github/workflows/gha-static-check.yml':
         - 'actions/checkout@v7.0.1'
     '.github/workflows/node-test.yml':
         - 'actions/checkout@v7.0.1'
         - 'davelosert/vitest-coverage-report-action@v2.13.2'
-        - 'watanabe-1/github-actions-common@v1.2.8'
+        - 'watanabe-1/github-actions-common@v1.2.10'
     '.github/workflows/pr-auto-approve.yml': []
     '.github/workflows/pr-labeler.yml': []
     '.github/workflows/publish.yml':
         - 'actions/checkout@v7.0.1'
         - 'googleapis/release-please-action@v5.0.0'
-        - 'watanabe-1/github-actions-common@v1.2.8'
+        - 'watanabe-1/github-actions-common@v1.2.10'
     '.github/workflows/renovate-auto-approve.yml': []
     '.github/workflows/renovate.yml':
         - 'actions/checkout@v7.0.1'
@@ -80,9 +80,9 @@ dependencies:
         commit: 'sha1-ebcbb513d07ead4d9c0c2139064301db05e84a3e'
         owner_id: 38656520
         repo_id: 252754603
-    'watanabe-1/github-actions-common@v1.2.8':
-        ref: 'v1.2.8'
-        commit: 'sha1-7259e09bb91f1cc32906f9b98f8db0e5a60c4571'
+    'watanabe-1/github-actions-common@v1.2.10':
+        ref: 'v1.2.10'
+        commit: 'sha1-ab2a5608f4aea0504e405044671d5438da5fe3d9'
         owner_id: 96782802
         repo_id: 1381583967
         uses:
