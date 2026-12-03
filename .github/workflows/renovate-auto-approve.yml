@@ -1,11 +1,11 @@
 name: Renovate auto approve
 
 on:
-  # pull_request_target is required so Renovate PR approval can be submitted with
-  # repository permissions. The called workflow only uses PR metadata and checks
+  # Same-repository Renovate PRs can be approved with pull_request permissions.
+  # The called workflow only uses PR metadata and checks
   # the bot login, bot type, same repository, default branch, head branch prefix,
   # required label, and draft state before approving.
-  pull_request_target: # zizmor: ignore[dangerous-triggers]
+  pull_request:
     types:
       - opened
       - reopened

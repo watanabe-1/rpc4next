@@ -42,10 +42,13 @@ this repository's lockfile does not cover them.
 ## Bot PR approval event policy
 
 GitHub blocks `pull_request_target` in public repositories by default. The
-Dependabot and Renovate approval workflows need this event to approve bot PRs
-with repository permissions. They only read PR metadata and call the GitHub API;
-they must not check out or execute PR code. Their shared workflows check the bot
-identity, repository, default branch, and draft state before approving.
+Dependabot approval workflow needs this event to approve Dependabot PRs with
+repository permissions, because Dependabot-triggered `pull_request` runs receive
+a read-only token. Renovate creates PR branches in this repository, so its
+approval workflow uses `pull_request` with `pull-requests: write` instead.
+Both approval workflows only read PR metadata and call the GitHub API; they must
+not check out or execute PR code. Their shared workflows check the bot identity,
+repository, default branch, and draft state before approving.
 
 ### Manual GitHub setting
 
@@ -58,11 +61,11 @@ under **Settings > Actions > Policies**. If that policy has been deleted, find o
 create a policy named **Allow bot PR approval events** there. Inspect existing
 policies first to avoid duplicates.
 
-Set enforcement to **active** and allow `pull_request_target` for exactly these
-workflow paths, with no excluded paths:
+Set enforcement to **active** and allow `pull_request_target` for exactly this
+workflow path, with no excluded paths. If updating an existing policy, remove
+the Renovate approval workflow from its included paths:
 
 - `.github/workflows/dependabot-auto-merge.yml`
-- `.github/workflows/renovate-auto-approve.yml`
 
 Other workflows are outside this exception. Keep the exception scoped when adding
 or renaming workflows, and review shared workflow changes before updating their
@@ -94,10 +97,7 @@ existing policy after inspecting its current rules.
   "enforcement": "active",
   "conditions": {
     "workflow_path": {
-      "include": [
-        ".github/workflows/dependabot-auto-merge.yml",
-        ".github/workflows/renovate-auto-approve.yml"
-      ],
+      "include": [".github/workflows/dependabot-auto-merge.yml"],
       "exclude": []
     }
   },
