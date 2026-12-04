@@ -215,13 +215,11 @@ const runBundlerSmoke = async (cwd: string) => {
     entryPath,
     [
       'import { createRpcClient } from "rpc4next/client";',
-      'import { createRpcHelper } from "rpc4next/client/helper";',
       'import { createRpcTestClient } from "rpc4next/client/test";',
       'import { procedure } from "rpc4next/server";',
       'import { HTTP_METHODS } from "rpc4next-shared";',
       "",
       'if (typeof createRpcClient !== "function") throw new Error("missing client export");',
-      'if (typeof createRpcHelper !== "function") throw new Error("missing client helper export");',
       'if (typeof createRpcTestClient !== "function") throw new Error("missing client test export");',
       'if (typeof procedure !== "object") throw new Error("missing procedure export");',
       'if (!Array.isArray(HTTP_METHODS)) throw new Error("missing shared export");',
@@ -250,12 +248,8 @@ const runBundlerSmoke = async (cwd: string) => {
     [
       'import assert from "node:assert/strict";',
       'import { createRpcClient } from "rpc4next/client";',
-      'import { createRpcHelper } from "rpc4next/client/helper";',
       'import { HTTP_METHODS } from "rpc4next-shared";',
       'assert.equal(createRpcClient("").api.hello.$url().relativePath, "/api/hello");',
-      'const paramsSchema = { "~standard": { version: 1, vendor: "smoke", validate: (value) => typeof value.id === "string" ? { value } : { issues: [{ message: "Invalid id" }] } } };',
-      'const querySchema = { "~standard": { version: 1, vendor: "smoke", validate: (value) => Object.keys(value).length === 0 ? { value } : { issues: [{ message: "Unexpected query" }] } } };',
-      'assert.equal((await createRpcHelper().photo._id.$match("/photo/42", { params: paramsSchema, query: querySchema })).params.id, "42");',
       'assert.ok(HTTP_METHODS.includes("GET"));',
     ].join("\n"),
   );

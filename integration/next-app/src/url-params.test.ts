@@ -1,16 +1,9 @@
 import { createRpcClient } from "rpc4next/client";
-import { createRpcHelper } from "rpc4next/client/helper";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { z } from "zod";
 
 import type { PathStructure } from "./generated/rpc";
 
 const client = createRpcClient<PathStructure>("http://127.0.0.1:3000");
-const helper = createRpcHelper<PathStructure>();
-const query = z.object({});
-const pageSchemas = { params: z.object({ id: z.string() }), query };
-const routeSchemas = { params: z.object({ userId: z.string() }), query };
-const commentSchemas = { params: z.object({ id: z.string(), commentId: z.string() }), query };
 
 describe("generated URL result params", () => {
   it.each([
@@ -36,15 +29,6 @@ describe("generated URL result params", () => {
     expect(routeUrl.params.userId.toUpperCase()).toBe(expected.toUpperCase());
     expect(pageUrl.relativePath).toBe(`/users/${encodeURIComponent(expected)}`);
     expect(routeUrl.relativePath).toBe(`/api/users/${encodeURIComponent(expected)}`);
-    expect((await helper.users._id.$match(pageUrl.path, pageSchemas))?.params).toEqual(
-      pageUrl.params,
-    );
-    expect((await helper.users._id.$match(pageUrl.relativePath, pageSchemas))?.params).toEqual(
-      pageUrl.params,
-    );
-    expect(
-      (await helper.api.users._userId.$match(routeUrl.relativePath, routeSchemas))?.params,
-    ).toEqual(routeUrl.params);
   });
 
   it("normalizes every numeric param in nested routes", async () => {
@@ -53,9 +37,6 @@ describe("generated URL result params", () => {
     expectTypeOf(url.params).toEqualTypeOf<{ id: string; commentId: string }>();
     expect(url.params).toEqual({ id: "42", commentId: "0" });
     expect(url.relativePath).toBe("/photo/42/comments/0");
-    expect(
-      (await helper.photo._id.comments._commentId.$match(url.relativePath, commentSchemas))?.params,
-    ).toEqual(url.params);
   });
 
   it.each(["0042", "a/b", "a b", "%2F"])(
@@ -65,10 +46,6 @@ describe("generated URL result params", () => {
 
       expect(url.params).toEqual({ id: "42", commentId: value });
       expect(url.relativePath).toBe(`/photo/42/comments/${encodeURIComponent(value)}`);
-      expect(
-        (await helper.photo._id.comments._commentId.$match(url.relativePath, commentSchemas))
-          ?.params,
-      ).toEqual(url.params);
     },
   );
 });

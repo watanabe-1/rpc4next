@@ -14,8 +14,6 @@ import type { RpcResponseMetadata } from "../lib/response-types";
 import type { procedureDefinitionSymbol } from "../server/procedure-definition";
 import type { ProcedureInputContract, WithProcedureDefinition } from "../server/procedure-types";
 import type { RouteHandlerResponse, RouteResponse, ValidationSchema } from "../server/route-types";
-import type { InferSchemaOutput } from "../server/schema-inference";
-import type { StandardSchemaV1 } from "../server/standard-schema";
 import type { ValidationInputFor } from "../server/types";
 import type { TypedRpcResponse } from "./response-types";
 
@@ -242,26 +240,6 @@ type InferTypedRpcResponseType<T> = T extends (...args: never[]) => unknown
   ? InferTypedRpcResponseTypeFromResponse<Awaited<ReturnType<T>>>
   : TypedRpcResponse<never, HttpStatusCode, ContentType>;
 
-/** Runtime contracts required to validate values extracted by `$match()`. */
-export type RpcMatchSchemas = {
-  params: StandardSchemaV1;
-  query: StandardSchemaV1;
-};
-
-/** Validated schema outputs returned by `$match()`. */
-export type RpcMatchResult<TSchemas extends RpcMatchSchemas> = {
-  params: InferSchemaOutput<TSchemas["params"]>;
-  query: InferSchemaOutput<TSchemas["query"]>;
-  hash: string | undefined;
-};
-
-type PathProxyAsProperty = {
-  $match: <TSchemas extends RpcMatchSchemas>(
-    path: string,
-    schemas: TSchemas,
-  ) => Promise<RpcMatchResult<TSchemas> | null>;
-};
-
 type InferQuery<T> =
   InferHttpMethodValidationSchema<T> extends infer TValidationSchema
     ? TValidationSchema extends ValidationSchema
@@ -335,16 +313,6 @@ export type DynamicPathProxyAsFunction<
         : K extends DynamicKey
           ? ParamFunction<T[K], [value: string | number], TCookieMode>
           : DynamicPathProxyAsFunction<T[K], TCookieMode>;
-  },
-  QueryKey | ParamsKey | RpcGeneratedSchemaKey | RpcPageRouteKey
->;
-
-/** Generated helper proxy shape where route segments stay as properties for `$match()`. */
-export type DynamicPathProxyAsProperty<T> = Omit<
-  (T extends RpcEndpoint ? PathProxyAsProperty : unknown) & {
-    [K in keyof T]: K extends unknown
-      ? DynamicPathProxyAsProperty<T[K]>
-      : DynamicPathProxyAsProperty<T[K]>;
   },
   QueryKey | ParamsKey | RpcGeneratedSchemaKey | RpcPageRouteKey
 >;
