@@ -24,7 +24,7 @@ export type RouteManifest = {
 export type PageManifest = { fullPath: string; pathname: string; queryExport?: "Query" };
 type Node = { fragments: Set<string>; children: Map<string, Node> };
 const node = (): Node => ({ fragments: new Set(), children: new Map() });
-const reservedKeys = new Set(["then", "$url", "$match", "$render", ...HTTP_METHOD_FUNC_KEYS]);
+const reservedKeys = new Set(["then", "$url", "$render", ...HTTP_METHOD_FUNC_KEYS]);
 const keyFor = (segment: string): { key: string; param?: string } => {
   const optional = segment.startsWith("[[...") && segment.endsWith("]]");
   const catchAll = segment.startsWith("[...") && segment.endsWith("]");

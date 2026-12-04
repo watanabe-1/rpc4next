@@ -1,10 +1,8 @@
 import path from "node:path";
 import { createRpcClient } from "rpc4next/client";
 import type { RpcEndpoint, RpcGeneratedPathStructure } from "rpc4next/client/generated";
-import { createRpcHelper } from "rpc4next/client/helper";
 import { procedure } from "rpc4next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { z } from "zod";
 
 import { scanRouteTable } from "../../../packages/rpc4next-cli/src/cli/core/route-table-scanner.js";
 import { routeTable } from "../../../packages/rpc4next-cli/src/test-helpers/route-table.js";
@@ -36,13 +34,13 @@ describe("scanned static route keys and generated URLs", () => {
   });
 
   it.each([
-    ["a%2F", "a/", "a%2F", "/a"],
-    ["%2Fa", "/a", "%2Fa", "/a"],
-    ["%2F", "/", "%2F", "/"],
-    ["%2Fa%2F", "/a/", "%2Fa%2F", "/a"],
+    ["a%2F", "a/", "a%2F"],
+    ["%2Fa", "/a", "%2Fa"],
+    ["%2F", "/", "%2F"],
+    ["%2Fa%2F", "/a/", "%2Fa%2F"],
   ])(
-    "round-trips the scanned slash boundary directory %s",
-    async (directory, key, encoded, shorter) => {
+    "builds the URL for the scanned slash boundary directory %s",
+    async (directory, key, encoded) => {
       tmpDir = makeTempDir();
       writeTree(tmpDir, {
         app: { [directory]: { "page.tsx": "export default function Page() {}" } },
@@ -59,16 +57,8 @@ describe("scanned static route keys and generated URLs", () => {
 
       type Routes = RpcGeneratedPathStructure<Record<string, RpcEndpoint>>;
       const client = createRpcClient<Routes>("https://example.com");
-      const helper = createRpcHelper<Routes>();
       const url = client[keys[0]].$url();
-      const schemas = { params: z.object({}), query: z.object({}) };
       expect(url.relativePath).toBe(`/${encoded}`);
-      expect(await helper[keys[0]].$match(url.path, schemas)).toEqual({
-        params: {},
-        query: {},
-        hash: undefined,
-      });
-      expect(await helper[keys[0]].$match(shorter, schemas)).toBeNull();
     },
   );
 
@@ -81,7 +71,7 @@ describe("scanned static route keys and generated URLs", () => {
     ["$put", "%24put", "%24put", "$put"],
     ["$delete", "%24delete", "%24delete", "$delete"],
     ["$patch", "%24patch", "%24patch", "$patch"],
-    ["$match", "%24match", "%24match", "$match"],
+    ["$match", "$match", "%24match", "$match"],
     ["$render", "%24render", "%24render", "$render"],
     ["%24url", "%24url", "%24url", "$url"],
     ["%2524url", "%2524url", "%2524url", "%24url"],

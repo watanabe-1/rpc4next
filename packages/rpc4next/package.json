@@ -44,16 +44,6 @@
         "default": "./dist/rpc/client/generated.js"
       }
     },
-    "./client/helper": {
-      "import": {
-        "types": "./dist/rpc/client/rpc-helper.d.ts",
-        "default": "./dist/rpc/client/rpc-helper.js"
-      },
-      "default": {
-        "types": "./dist/rpc/client/rpc-helper.d.ts",
-        "default": "./dist/rpc/client/rpc-helper.js"
-      }
-    },
     "./client/test": {
       "import": {
         "types": "./dist/rpc/client/test.d.ts",
