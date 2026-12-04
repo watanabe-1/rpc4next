@@ -39,7 +39,7 @@ const checkPageTypes = () => {
     Promise<React.JSX.Element>
   >();
 };
-void checkPageTypes;
+checkPageTypes;
 
 describe("parallel page file tests", () => {
   it("renders each generated page with its own query", async () => {

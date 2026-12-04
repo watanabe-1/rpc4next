@@ -89,13 +89,13 @@ describe("procedure builder zod integration", () => {
           json: (data: { ok: true; userId: string; source: "procedure" }) => unknown;
         } = response;
 
-        void _params;
-        void _query;
-        void _json;
-        void _headers;
-        void _cookies;
-        void _ctx;
-        void _response;
+        _params;
+        _query;
+        _json;
+        _headers;
+        _cookies;
+        _ctx;
+        _response;
 
         return response.json({
           ok: true as const,
@@ -164,11 +164,11 @@ describe("procedure builder zod integration", () => {
         const _cookies: { session: string } = cookies;
         const _ctx: { requestId: string } = ctx;
 
-        void _params;
-        void _formData;
-        void _headers;
-        void _cookies;
-        void _ctx;
+        _params;
+        _formData;
+        _headers;
+        _cookies;
+        _ctx;
 
         return {
           status: 200 as const,
@@ -217,9 +217,9 @@ describe("procedure builder zod integration", () => {
       const _value: unknown = value;
       const _issues: readonly { message: string }[] = issues;
 
-      void _target;
-      void _value;
-      void _issues;
+      _target;
+      _value;
+      _issues;
 
       return undefined;
     });
@@ -350,8 +350,8 @@ describe("procedure builder zod integration", () => {
           const _target: "query" = target;
           const _value: { page: unknown } = value;
 
-          void _target;
-          void _value;
+          _target;
+          _value;
 
           return undefined;
         },

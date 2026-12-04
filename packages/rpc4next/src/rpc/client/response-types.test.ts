@@ -52,9 +52,9 @@ describe("fetch response types", () => {
       // @ts-expect-error fetch responses cannot mutate server cookies
       result.cookies.set("session", "new-value");
       // @ts-expect-error custom server response properties do not cross the transport
-      void result.serverOnly;
+      result.serverOnly;
     };
-    void checkClientApis;
+    checkClientApis;
 
     expect(response).toBe(nativeResponse);
     expect("cookies" in response).toBe(false);
@@ -101,7 +101,7 @@ describe("fetch response types", () => {
         expectTypeOf<Awaited<ReturnType<typeof response.json>>>().toEqualTypeOf<{ ok: true }>();
       }
     };
-    void checkNarrowing;
+    checkNarrowing;
   });
 
   it("keeps content-type metadata for parsed non-JSON and bodyless payloads", () => {

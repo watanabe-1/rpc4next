@@ -35,7 +35,7 @@ describe("middleware context composition", () => {
             // @ts-expect-error the index can address the replaced field
             ctx[stringKey].id.toUpperCase();
           };
-          void unsafe;
+          unsafe;
 
           return "name" in value ? value.name : value.id;
         }, pageOptions);
@@ -120,7 +120,7 @@ describe("middleware context composition", () => {
           // @ts-expect-error dynamic numeric access may hit the replaced value
           ctx[key].id.toUpperCase();
         };
-        void unsafe;
+        unsafe;
 
         return { body: ctx[0].name };
       })
@@ -203,7 +203,7 @@ describe("middleware context composition", () => {
           // @ts-expect-error numeric and string aliases address the same replaced value
           ctx[0].id.toUpperCase();
         };
-        void unsafe;
+        unsafe;
 
         return { body: { user: ctx[0], trace: ctx.trace } };
       })
@@ -223,7 +223,7 @@ describe("middleware context composition", () => {
           // @ts-expect-error string and numeric aliases address the same replaced value
           ctx["0"].id.toUpperCase();
         };
-        void unsafe;
+        unsafe;
 
         return { user: ctx["0"], trace: ctx.trace };
       }, pageOptions);
@@ -243,7 +243,7 @@ describe("middleware context composition", () => {
           // @ts-expect-error the whole user value was replaced
           ctx.user.id.toUpperCase();
         };
-        void unsafe;
+        unsafe;
         expect(ctx).toEqual({ user: { name: "new" }, trace: "retained", revision: "updated" });
 
         return undefined;
@@ -303,9 +303,9 @@ describe("middleware context composition", () => {
             // @ts-expect-error the middleware may preserve the original user
             ctx.user.name.toUpperCase();
             // @ts-expect-error this key is only added on one continuing path
-            void ctx.added;
+            ctx.added;
           };
-          void unsafe;
+          unsafe;
           expectTypeOf(ctx.trace).toEqualTypeOf<string>();
 
           return { body: "name" in ctx.user ? ctx.user.name : ctx.user.id };
@@ -334,7 +334,7 @@ describe("middleware context composition", () => {
           // @ts-expect-error optional replacement does not guarantee the original user
           ctx.user.id.toUpperCase();
         };
-        void unsafe;
+        unsafe;
 
         return { body: ctx.user ?? null };
       });
@@ -412,9 +412,9 @@ describe("middleware context composition", () => {
             // @ts-expect-error later middleware replaces user on normal completion
             ctx.user.id.toUpperCase();
             // @ts-expect-error terminal result context extensions are not applied
-            void ctx.ignored;
+            ctx.ignored;
           };
-          void unsafe;
+          unsafe;
 
           return { data, user: ctx.user, trace: ctx.trace };
         }, pageOptions);
@@ -428,7 +428,7 @@ describe("middleware context composition", () => {
           // @ts-expect-error middleware-only renderers also include both paths
           ctx.user.id.toUpperCase();
         };
-        void unsafe;
+        unsafe;
 
         return ctx.user;
       }, pageOptions);
