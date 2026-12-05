@@ -9,33 +9,31 @@
 
 ## [0.18.0](https://github.com/watanabe-1/rpc4next/compare/rpc4next-v0.17.0...rpc4next-v0.18.0) (2026-12-05)
 
-
 ### Features
 
-* **client:** Support file-specific page tests ([#781](https://github.com/watanabe-1/rpc4next/issues/781)) ([c8c1c3c](https://github.com/watanabe-1/rpc4next/commit/c8c1c3cedd40c6266c6dd7691cc93dd8373a80fb))
-
+- **client:** Support file-specific page tests ([#781](https://github.com/watanabe-1/rpc4next/issues/781)) ([c8c1c3c](https://github.com/watanabe-1/rpc4next/commit/c8c1c3cedd40c6266c6dd7691cc93dd8373a80fb))
 
 ### Bug Fixes
 
-* **client:** Default to managed cookies ([#791](https://github.com/watanabe-1/rpc4next/issues/791)) ([f9c1af1](https://github.com/watanabe-1/rpc4next/commit/f9c1af13ebfab1c23c34eecb7d86e351dd729c82))
-* **client:** Expose fetch response APIs without server cookies ([#839](https://github.com/watanabe-1/rpc4next/issues/839)) ([0d4d006](https://github.com/watanabe-1/rpc4next/commit/0d4d006a6c709f93bc443745cfe150ea26a43d51))
-* **client:** Normalize numeric URL result params ([#805](https://github.com/watanabe-1/rpc4next/issues/805)) ([8f1db86](https://github.com/watanabe-1/rpc4next/commit/8f1db86dbed767d5c52d75a0479bd0ef6ff896aa))
-* **client:** Normalize parameterized response media types ([#853](https://github.com/watanabe-1/rpc4next/issues/853)) ([59442de](https://github.com/watanabe-1/rpc4next/commit/59442def8f9baf559a21191802b37584561b6515))
-* **client:** Omit undefined typed headers and cookies ([#827](https://github.com/watanabe-1/rpc4next/issues/827)) ([dfa6631](https://github.com/watanabe-1/rpc4next/commit/dfa6631027ff759ea599b8293ccbecc4618a928d))
-* **client:** Preserve catalog statuses in response types ([#818](https://github.com/watanabe-1/rpc4next/issues/818)) ([7a825da](https://github.com/watanabe-1/rpc4next/commit/7a825daf9c7203dbcd3c5e459a6617ae461ef86e))
-* **client:** Preserve error codes across mixed error formats ([#831](https://github.com/watanabe-1/rpc4next/issues/831)) ([e8adacc](https://github.com/watanabe-1/rpc4next/commit/e8adaccf217ec328ce35ea8b302f2875d750be34))
-* **client:** Preserve slashes in static match keys ([#829](https://github.com/watanabe-1/rpc4next/issues/829)) ([c4b73a6](https://github.com/watanabe-1/rpc4next/commit/c4b73a68dc9beea9c68a5577f04a9d3dc005ab21))
-* **client:** Validate URL matches with required schemas ([#807](https://github.com/watanabe-1/rpc4next/issues/807)) ([a63aed3](https://github.com/watanabe-1/rpc4next/commit/a63aed32ef622fe142ee279c86c937fb239cc3e8))
-* **server:** Check params compatibility in either binding order ([#852](https://github.com/watanabe-1/rpc4next/issues/852)) ([7d599d2](https://github.com/watanabe-1/rpc4next/commit/7d599d2eec3a12583194d685cd3f2ed545df0a3e))
-* **server:** Correct absolute redirect URL guidance ([#830](https://github.com/watanabe-1/rpc4next/issues/830)) ([359c83c](https://github.com/watanabe-1/rpc4next/commit/359c83ccefeff3ebfa39c52090f550533037c215))
-* **server:** Enforce response status type constraints ([#816](https://github.com/watanabe-1/rpc4next/issues/816)) ([de727fe](https://github.com/watanabe-1/rpc4next/commit/de727fe481c0bf3003db16ac031257be035dc309))
-* **server:** Handle body parse failures in validation hooks ([#779](https://github.com/watanabe-1/rpc4next/issues/779)) ([3dc6e4c](https://github.com/watanabe-1/rpc4next/commit/3dc6e4ce783103ebbefda8833eb9db7333dd00d4))
-* **server:** Honor empty validation hook responses ([#862](https://github.com/watanabe-1/rpc4next/issues/862)) ([fc736b3](https://github.com/watanabe-1/rpc4next/commit/fc736b3785c34068055dccacdf3736536facb791))
-* **server:** Keep raw body JSON payloads unknown ([#832](https://github.com/watanabe-1/rpc4next/issues/832)) ([5fb0329](https://github.com/watanabe-1/rpc4next/commit/5fb03291c06949249941afa5aa5a65f220f850e9))
-* **server:** Match middleware context types to shallow merges ([#850](https://github.com/watanabe-1/rpc4next/issues/850)) ([6825113](https://github.com/watanabe-1/rpc4next/commit/68251130725353551f145c7b3c08c16f588da885))
-* **server:** Preserve default statuses in response helper types ([#828](https://github.com/watanabe-1/rpc4next/issues/828)) ([ea5e8df](https://github.com/watanabe-1/rpc4next/commit/ea5e8df884cbcbd9fa9f5a95f82d15a1e0850b93))
-* **server:** Preserve response types when validation hooks are omitted ([#860](https://github.com/watanabe-1/rpc4next/issues/860)) ([e090f3f](https://github.com/watanabe-1/rpc4next/commit/e090f3f01ee6c492c34dea704ceded81d0ea7ecb))
-* **server:** Reflect middleware exits in page render types ([#837](https://github.com/watanabe-1/rpc4next/issues/837)) ([8a03cc5](https://github.com/watanabe-1/rpc4next/commit/8a03cc5fa5cf0a720c3cf645c5308ef104f6c1e8))
+- **client:** Default to managed cookies ([#791](https://github.com/watanabe-1/rpc4next/issues/791)) ([f9c1af1](https://github.com/watanabe-1/rpc4next/commit/f9c1af13ebfab1c23c34eecb7d86e351dd729c82))
+- **client:** Expose fetch response APIs without server cookies ([#839](https://github.com/watanabe-1/rpc4next/issues/839)) ([0d4d006](https://github.com/watanabe-1/rpc4next/commit/0d4d006a6c709f93bc443745cfe150ea26a43d51))
+- **client:** Normalize numeric URL result params ([#805](https://github.com/watanabe-1/rpc4next/issues/805)) ([8f1db86](https://github.com/watanabe-1/rpc4next/commit/8f1db86dbed767d5c52d75a0479bd0ef6ff896aa))
+- **client:** Normalize parameterized response media types ([#853](https://github.com/watanabe-1/rpc4next/issues/853)) ([59442de](https://github.com/watanabe-1/rpc4next/commit/59442def8f9baf559a21191802b37584561b6515))
+- **client:** Omit undefined typed headers and cookies ([#827](https://github.com/watanabe-1/rpc4next/issues/827)) ([dfa6631](https://github.com/watanabe-1/rpc4next/commit/dfa6631027ff759ea599b8293ccbecc4618a928d))
+- **client:** Preserve catalog statuses in response types ([#818](https://github.com/watanabe-1/rpc4next/issues/818)) ([7a825da](https://github.com/watanabe-1/rpc4next/commit/7a825daf9c7203dbcd3c5e459a6617ae461ef86e))
+- **client:** Preserve error codes across mixed error formats ([#831](https://github.com/watanabe-1/rpc4next/issues/831)) ([e8adacc](https://github.com/watanabe-1/rpc4next/commit/e8adaccf217ec328ce35ea8b302f2875d750be34))
+- **client:** Preserve slashes in static match keys ([#829](https://github.com/watanabe-1/rpc4next/issues/829)) ([c4b73a6](https://github.com/watanabe-1/rpc4next/commit/c4b73a68dc9beea9c68a5577f04a9d3dc005ab21))
+- **client:** Validate URL matches with required schemas ([#807](https://github.com/watanabe-1/rpc4next/issues/807)) ([a63aed3](https://github.com/watanabe-1/rpc4next/commit/a63aed32ef622fe142ee279c86c937fb239cc3e8))
+- **server:** Check params compatibility in either binding order ([#852](https://github.com/watanabe-1/rpc4next/issues/852)) ([7d599d2](https://github.com/watanabe-1/rpc4next/commit/7d599d2eec3a12583194d685cd3f2ed545df0a3e))
+- **server:** Correct absolute redirect URL guidance ([#830](https://github.com/watanabe-1/rpc4next/issues/830)) ([359c83c](https://github.com/watanabe-1/rpc4next/commit/359c83ccefeff3ebfa39c52090f550533037c215))
+- **server:** Enforce response status type constraints ([#816](https://github.com/watanabe-1/rpc4next/issues/816)) ([de727fe](https://github.com/watanabe-1/rpc4next/commit/de727fe481c0bf3003db16ac031257be035dc309))
+- **server:** Handle body parse failures in validation hooks ([#779](https://github.com/watanabe-1/rpc4next/issues/779)) ([3dc6e4c](https://github.com/watanabe-1/rpc4next/commit/3dc6e4ce783103ebbefda8833eb9db7333dd00d4))
+- **server:** Honor empty validation hook responses ([#862](https://github.com/watanabe-1/rpc4next/issues/862)) ([fc736b3](https://github.com/watanabe-1/rpc4next/commit/fc736b3785c34068055dccacdf3736536facb791))
+- **server:** Keep raw body JSON payloads unknown ([#832](https://github.com/watanabe-1/rpc4next/issues/832)) ([5fb0329](https://github.com/watanabe-1/rpc4next/commit/5fb03291c06949249941afa5aa5a65f220f850e9))
+- **server:** Match middleware context types to shallow merges ([#850](https://github.com/watanabe-1/rpc4next/issues/850)) ([6825113](https://github.com/watanabe-1/rpc4next/commit/68251130725353551f145c7b3c08c16f588da885))
+- **server:** Preserve default statuses in response helper types ([#828](https://github.com/watanabe-1/rpc4next/issues/828)) ([ea5e8df](https://github.com/watanabe-1/rpc4next/commit/ea5e8df884cbcbd9fa9f5a95f82d15a1e0850b93))
+- **server:** Preserve response types when validation hooks are omitted ([#860](https://github.com/watanabe-1/rpc4next/issues/860)) ([e090f3f](https://github.com/watanabe-1/rpc4next/commit/e090f3f01ee6c492c34dea704ceded81d0ea7ecb))
+- **server:** Reflect middleware exits in page render types ([#837](https://github.com/watanabe-1/rpc4next/issues/837)) ([8a03cc5](https://github.com/watanabe-1/rpc4next/commit/8a03cc5fa5cf0a720c3cf645c5308ef104f6c1e8))
 
 ## [0.17.0](https://github.com/watanabe-1/rpc4next/compare/rpc4next-v0.16.1...rpc4next-v0.17.0) (2026-11-25)
 
