@@ -194,8 +194,6 @@ describe("Standard Schema compatibility", () => {
     const pageProcedure = procedure.query(positivePageQuerySchema).handle(({ query }) => {
       const _query: { page: number } = query;
 
-      _query;
-
       return {
         status: 200 as const,
       };

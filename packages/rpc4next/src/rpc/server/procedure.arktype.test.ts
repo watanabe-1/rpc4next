@@ -14,8 +14,6 @@ describe("procedure builder arktype integration", () => {
     const arktypeProcedure = procedure.query(pageSchema).handle(({ query }) => {
       const _query: { page: string } = query;
 
-      _query;
-
       return {
         status: 200 as const,
       };

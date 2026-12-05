@@ -233,7 +233,7 @@ describe("createRpcTestPageClient", () => {
     expectTypeOf(renderTeam({ params: { id: "a" }, query: { team: "x" } })).toEqualTypeOf<
       Promise<{ team: string }>
     >();
-    const checkPageTypes = () => {
+    const _checkPageTypes = () => {
       // @ts-expect-error The selected page has its own query contract.
       void renderTeam({ params: { id: "a" }, query: { period: "month" } });
       // @ts-expect-error Dynamic parameters are required.
@@ -241,7 +241,7 @@ describe("createRpcTestPageClient", () => {
       // @ts-expect-error Page identifiers come from the manifest.
       client.page("missing");
     };
-    checkPageTypes;
+
     await expect(renderTeam({ params: { id: "a" }, query: { team: "x" } })).resolves.toEqual({
       team: "x",
     });

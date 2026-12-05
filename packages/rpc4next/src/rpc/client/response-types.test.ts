@@ -46,15 +46,14 @@ describe("fetch response types", () => {
     expectTypeOf(response.ok).toEqualTypeOf<true>();
     expectTypeOf<(typeof response)["arrayBuffer"]>().toEqualTypeOf<Response["arrayBuffer"]>();
     expectTypeOf<ReturnType<typeof response.clone>>().toEqualTypeOf<Response>();
-    const checkClientApis = (result: typeof response) => {
+    const _checkClientApis = (result: typeof response) => {
       // @ts-expect-error fetch responses do not expose server Cookie APIs
       result.cookies.get("session");
       // @ts-expect-error fetch responses cannot mutate server cookies
       result.cookies.set("session", "new-value");
       // @ts-expect-error custom server response properties do not cross the transport
-      result.serverOnly;
+      const _resultServerOnly = result.serverOnly;
     };
-    checkClientApis;
 
     expect(response).toBe(nativeResponse);
     expect("cookies" in response).toBe(false);
@@ -89,7 +88,7 @@ describe("fetch response types", () => {
     expectTypeOf<InferRpcResponseType<Method, "error">>().toEqualTypeOf<
       ErrorResponsePayload<Result>
     >();
-    const checkNarrowing = (response: Result) => {
+    const _checkNarrowing = (response: Result) => {
       if (response.ok) {
         expectTypeOf(response.status).toEqualTypeOf<201>();
         expectTypeOf<Awaited<ReturnType<typeof response.json>>>().toEqualTypeOf<{ ok: true }>();
@@ -101,7 +100,6 @@ describe("fetch response types", () => {
         expectTypeOf<Awaited<ReturnType<typeof response.json>>>().toEqualTypeOf<{ ok: true }>();
       }
     };
-    checkNarrowing;
   });
 
   it("keeps content-type metadata for parsed non-JSON and bodyless payloads", () => {

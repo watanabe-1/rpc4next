@@ -10,7 +10,7 @@ const team = files.page("../../app/patterns/parallel/@team/shared/page");
 const analytics = files.page("../../app/patterns/parallel/@analytics/shared/page");
 const client = createRpcClient<PathStructure>("http://localhost");
 
-const checkPageTypes = () => {
+const _checkPageTypes = () => {
   void team.$render({ query: { team: "members" } });
   void analytics.$render({ query: { period: "month" } });
   // @ts-expect-error The team page does not accept the analytics query.
@@ -39,7 +39,6 @@ const checkPageTypes = () => {
     Promise<React.JSX.Element>
   >();
 };
-checkPageTypes;
 
 describe("parallel page file tests", () => {
   it("renders each generated page with its own query", async () => {

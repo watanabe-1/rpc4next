@@ -223,13 +223,13 @@ describe("createNextPage", () => {
       const page = built.page((context) => {
         expectTypeOf(context.data).toEqualTypeOf<{ cached: true } | { name: string }>();
         expectTypeOf(context.ctx.requestId).toBeString();
-        const unsafe = () => {
+        const _unsafe = () => {
           // @ts-expect-error terminal data need not contain the handler's name
           context.data.name.toUpperCase();
           // @ts-expect-error later middleware may not have executed
           context.ctx.name.toUpperCase();
         };
-        unsafe;
+
         if ("name" in context.data) return context.data.name.toUpperCase();
 
         return "cached";
@@ -286,13 +286,12 @@ describe("createNextPage", () => {
       },
       ({ data }) => {
         expectTypeOf(data).toBeUnknown();
-        const unsafe = () => {
+        const _unsafe = () => {
           if (data !== undefined) {
             // @ts-expect-error unknown terminal bodies cannot be narrowed to handler data
             data.name.toUpperCase();
           }
         };
-        unsafe;
 
         return data;
       },
@@ -326,11 +325,10 @@ describe("createNextPage", () => {
       .handle(() => ({ body: "fresh" }))
       .page(({ data, ctx }) => {
         expectTypeOf(data).toEqualTypeOf<{ length: number }>();
-        const unsafe = () => {
+        const _unsafe = () => {
           // @ts-expect-error output parsing does not execute skipped context middleware
           ctx.name.toUpperCase();
         };
-        unsafe;
 
         return data.length;
       });
@@ -349,17 +347,16 @@ describe("createNextPage", () => {
         .use(() => ({ ctx: { last: true } }));
       const page = builder.page((context) => {
         expectTypeOf(context.ctx.requestId).toBeString();
-        const unsafe = () => {
+        const _unsafe = () => {
           // @ts-expect-error the first exit precedes the first context extension
-          context.ctx.first;
+          const _contextCtxFirst = context.ctx.first;
           // @ts-expect-error a terminal result's ctx extension is not applied
-          context.ctx.ignored;
+          const _contextCtxIgnored = context.ctx.ignored;
           // @ts-expect-error the final context middleware may be skipped
-          context.ctx.last;
+          const _contextCtxLast = context.ctx.last;
           // @ts-expect-error builder pages do not expose data
-          context.data;
+          const _contextData = context.data;
         };
-        unsafe;
 
         return context.ctx.requestId;
       });
@@ -612,9 +609,6 @@ describe("createNextPage", () => {
       ({ data, ctx }) => {
         const _data: { id: string; tab: "info" | "comments"; requestId: string } = data;
         const _ctx: object = ctx;
-
-        _data;
-        _ctx;
 
         return `${data.id}:${data.tab}:${data.requestId}`;
       },

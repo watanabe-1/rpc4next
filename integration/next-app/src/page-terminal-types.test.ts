@@ -15,13 +15,12 @@ describe("page terminal inference through the public API", () => {
       .page(({ data, ctx }) => {
         expectTypeOf(data).toEqualTypeOf<{ cached: true } | { name: string }>();
         expectTypeOf(ctx.requestId).toBeString();
-        const unsafe = () => {
+        const _unsafe = () => {
           // @ts-expect-error cached data has no name
           data.name.toUpperCase();
           // @ts-expect-error context added after the cache check may be absent
           ctx.name.toUpperCase();
         };
-        unsafe;
 
         return "name" in data ? data.name.toUpperCase() : "cached";
       });
