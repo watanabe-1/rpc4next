@@ -36,7 +36,7 @@ jobs:
 
   gha-static-check:
     name: GHA static checks status check
-    uses: watanabe-1/github-actions-common/.github/workflows/gha-static-check.yml@72fa17d6123316d09586e526625271191bd6878c # v1.2.11
+    uses: watanabe-1/github-actions-common/.github/workflows/gha-static-check.yml@2d562190e985814caf8740b26f00c01cd9788d51 # v1.2.12
     permissions:
       contents: read
       checks: write
