@@ -191,8 +191,6 @@ describe("procedure builder type definitions", () => {
     const customValidatorProcedure = procedure.query(parsePage).handle(({ query }) => {
       const _query: { page: number } = query;
 
-      _query;
-
       return {
         status: 200 as const,
       };
@@ -219,15 +217,10 @@ describe("procedure builder type definitions", () => {
         page: query.page,
       });
 
-      _query;
-      _request;
-      _ctx;
-      _response;
-
       // @ts-expect-error params are not available without params(schema)
-      context.params;
+      const _contextParams = context.params;
       // @ts-expect-error json is not available without json(schema)
-      context.json;
+      const _contextJson = context.json;
 
       return {
         status: 200 as const,
@@ -340,32 +333,32 @@ describe("procedure builder type definitions", () => {
     }).toThrow("Procedure output contract has already been declared.");
 
     // @ts-expect-error route/page presets should start from createRouteProcedure/createPageProcedure
-    procedure.defaults;
+    const _procedureDefaults = procedure.defaults;
 
     // @ts-expect-error project error catalogs should be passed to createRouteProcedure({ errors })
-    procedure.errors;
+    const _procedureErrors = procedure.errors;
 
     const configuredProcedure = procedure.meta({
       summary: "configured",
     });
 
     // @ts-expect-error preset defaults should stay off bare procedure chains
-    configuredProcedure.defaults;
+    const _configuredProcedureDefaults = configuredProcedure.defaults;
 
     // @ts-expect-error preset error catalogs should stay off bare procedure chains
-    configuredProcedure.errors;
+    const _configuredProcedureErrors = configuredProcedure.errors;
 
     const routePreset = createRouteProcedure({ onError: defaultProcedureOnError });
     const pagePreset = createPageProcedure({ onError: () => null });
 
     // @ts-expect-error route preset defaults cannot be declared twice
-    routePreset.defaults;
+    const _routePresetDefaults = routePreset.defaults;
     // @ts-expect-error route preset errors must be supplied when creating the preset
-    routePreset.errors;
+    const _routePresetErrors = routePreset.errors;
     // @ts-expect-error page preset defaults cannot be declared twice
-    pagePreset.defaults;
+    const _pagePresetDefaults = pagePreset.defaults;
     // @ts-expect-error page preset does not expose error catalog configuration
-    pagePreset.errors;
+    const _pagePresetErrors = pagePreset.errors;
   });
 
   it("keeps repeatedly composable builder methods available", () => {
@@ -391,8 +384,6 @@ describe("procedure builder type definitions", () => {
           first: true;
           second: true;
         } = ctx;
-
-        _ctx;
 
         return {
           status: 204 as const,
@@ -430,8 +421,6 @@ describe("procedure builder type definitions", () => {
           traceId: string;
         } = ctx;
 
-        _ctx;
-
         return {
           status: 204 as const,
         };
@@ -459,11 +448,8 @@ describe("procedure builder type definitions", () => {
         const _ctx: Record<never, never> = ctx;
         const _response: ResponseHelpers = response;
 
-        _request;
-        _ctx;
-        _response;
         // @ts-expect-error query is not available without query(schema)
-        context.query;
+        const _contextQuery = context.query;
 
         if (role !== "editor") {
           return response.error("FORBIDDEN", {
@@ -493,8 +479,6 @@ describe("procedure builder type definitions", () => {
           requestId: string;
         } = ctx;
 
-        _ctx;
-
         return {
           status: 204 as const,
         };
@@ -519,9 +503,7 @@ describe("procedure builder type definitions", () => {
       PLAN_REQUIRED: { status: 402, message: "Plan required" },
     });
 
-    const appOnError = ((error, { response }) => {
-      error;
-
+    const appOnError = ((_error, { response }) => {
       return response.error("PLAN_REQUIRED");
     }) satisfies ProcedureOnError<ProcedureOnErrorResult, typeof errors>;
     const appOnValidationError = (({ response }) =>
@@ -728,15 +710,10 @@ describe("procedure builder type definitions", () => {
         const _ctx: Record<never, never> = context.ctx;
         const _response: ResponseHelpers = context.response;
 
-        _query;
-        _request;
-        _ctx;
-        _response;
-
         // @ts-expect-error params are not available without params(schema)
-        context.params;
+        const _contextParams = context.params;
         // @ts-expect-error json is not available without json(schema)
-        context.json;
+        const _contextJson = context.json;
 
         return undefined;
       })
@@ -789,8 +766,6 @@ describe("procedure builder type definitions", () => {
         };
       } = ctx;
 
-      _ctx;
-
       return {
         status: 200 as const,
         body: {
@@ -810,10 +785,6 @@ describe("procedure builder type definitions", () => {
             role: "reader" | "editor";
           };
         } = ctx;
-
-        _params;
-        _query;
-        _ctx;
 
         return {
           status: 200 as const,
@@ -872,9 +843,6 @@ describe("procedure builder type definitions", () => {
           role: "reader" | "editor";
         };
       } = ctx;
-
-      _params;
-      _ctx;
 
       return {
         status: 200 as const,
@@ -1078,14 +1046,10 @@ describe("procedure builder type definitions", () => {
         const _query: { page: number } = context.query;
         const _ctx: Record<never, never> = context.ctx;
 
-        _params;
-        _query;
-        _ctx;
-
         // @ts-expect-error data is only available after handle()
-        context.data;
+        const _contextData = context.data;
         // @ts-expect-error response helpers are not available in page render context
-        context.response;
+        const _contextResponse = context.response;
 
         return null;
       });
@@ -1095,8 +1059,6 @@ describe("procedure builder type definitions", () => {
       .query(parsePage)
       .page(({ query }) => {
         const _query: { page: number } = query;
-
-        _query;
 
         return null;
       });
@@ -1115,10 +1077,6 @@ describe("procedure builder type definitions", () => {
         const _data: { userId: string; page: number } = data;
         const _params: { userId: string } = params;
         const _query: { page: number } = query;
-
-        _data;
-        _params;
-        _query;
 
         return null;
       });
@@ -1309,10 +1267,8 @@ describe("procedure builder type definitions", () => {
     routeProcedure.use((context) => {
       const _response: ResponseHelpers = context.response;
 
-      _response;
-
       // @ts-expect-error route procedures should not expose page helpers
-      context.page;
+      const _contextPage = context.page;
 
       return undefined;
     });
@@ -1322,7 +1278,7 @@ describe("procedure builder type definitions", () => {
     }));
 
     // @ts-expect-error route defaults should expose method terminals only
-    handledRouteProcedure.page;
+    const _handledRouteProcedurePage = handledRouteProcedure.page;
 
     const pageProcedure = createPageProcedure({
       onError: () => null,
@@ -1334,10 +1290,8 @@ describe("procedure builder type definitions", () => {
         notFound: () => never;
       } = context.page;
 
-      _page;
-
       // @ts-expect-error page procedures should not expose response helpers
-      context.response;
+      const _contextResponse = context.response;
 
       return undefined;
     });
@@ -1347,8 +1301,6 @@ describe("procedure builder type definitions", () => {
         redirect: (url: string) => never;
         notFound: () => never;
       } = page;
-
-      _page;
 
       return {
         body: {
@@ -1382,7 +1334,7 @@ describe("procedure builder type definitions", () => {
       }));
 
     // @ts-expect-error page defaults should expose page only
-    handledPageProcedure.get;
+    const _handledPageProcedureGet = handledPageProcedure.get;
 
     expect(true).toBe(true);
   });
@@ -1396,9 +1348,9 @@ describe("procedure builder type definitions", () => {
     }));
 
     // @ts-expect-error route procedure builders should not expose page()
-    routeProcedure.page;
+    const _routeProcedurePage = routeProcedure.page;
     // @ts-expect-error route procedures should not expose page()
-    handledRouteProcedure.page;
+    const _handledRouteProcedurePage = handledRouteProcedure.page;
 
     const handledBoundRouteProcedure = routeProcedure
       .forRoute(staticPageRouteContract)
@@ -1406,7 +1358,7 @@ describe("procedure builder type definitions", () => {
         status: 204 as const,
       }));
 
-    handledBoundRouteProcedure.get;
+    expectTypeOf(handledBoundRouteProcedure.get).toBeFunction();
 
     const pageProcedure = createPageProcedure({
       onError: () => null,
@@ -1417,11 +1369,11 @@ describe("procedure builder type definitions", () => {
       },
     }));
 
-    pageProcedure.forRoute(staticPageRouteContract).page;
+    expectTypeOf(pageProcedure.forRoute(staticPageRouteContract).page).toBeFunction();
     // @ts-expect-error unbound page procedures should not expose page()
-    handledPageProcedure.page;
+    const _handledPageProcedurePage = handledPageProcedure.page;
     // @ts-expect-error page procedures should not expose method terminals
-    handledPageProcedure.get;
+    const _handledPageProcedureGet = handledPageProcedure.get;
 
     const handledBoundPageProcedure = pageProcedure
       .forRoute(staticPageRouteContract)
@@ -1431,9 +1383,9 @@ describe("procedure builder type definitions", () => {
         },
       }));
 
-    handledBoundPageProcedure.page;
+    expectTypeOf(handledBoundPageProcedure.page).toBeFunction();
     // @ts-expect-error page procedures should not expose method terminals
-    handledBoundPageProcedure.get;
+    const _handledBoundPageProcedureGet = handledBoundPageProcedure.get;
 
     const formDataProcedure = procedure
       .forRoute(guardedUserRouteContract)
@@ -1445,11 +1397,11 @@ describe("procedure builder type definitions", () => {
         },
       }));
 
-    formDataProcedure.post;
+    expectTypeOf(formDataProcedure.post).toBeFunction();
     // @ts-expect-error formData procedures should not expose page()
-    formDataProcedure.page;
+    const _formDataProcedurePage = formDataProcedure.page;
     // @ts-expect-error formData procedures should not expose GET
-    formDataProcedure.get;
+    const _formDataProcedureGet = formDataProcedure.get;
 
     expect(true).toBe(true);
   });

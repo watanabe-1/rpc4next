@@ -16,6 +16,7 @@ void test("built CLI watches route changes under Node", { timeout: 40000 }, asyn
   const routePath = path.join(routeDir, "route.ts");
   const contractPath = path.join(routeDir, "route-contract.ts");
   const outputPath = path.join(dir, "generated", "rpc.ts");
+  const manifestPath = path.join(dir, "generated", "rpc-test-manifest.ts");
   fs.mkdirSync(routeDir, { recursive: true });
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(routePath, "export function GET() {}\n");
@@ -66,10 +67,17 @@ void test("built CLI watches route changes under Node", { timeout: 40000 }, asyn
     const movedContractPath = path.join(privateUsersDir, "[id]", "route-contract.ts");
     fs.renameSync(usersDir, privateUsersDir);
     generateNextTypes(dir);
-    await waitFor(
-      "moved private route cleanup",
-      () => !fs.existsSync(movedContractPath) && !contains(outputPath, '"$post"'),
-    );
+    await waitFor("moved private route cleanup", () => {
+      const manifest = fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, "utf8") : "";
+
+      return (
+        !fs.existsSync(movedContractPath) &&
+        !contains(outputPath, '"$post"') &&
+        // The manifest is written after path types and stale-contract cleanup.
+        manifest.endsWith("] as const satisfies readonly RpcTestPage[];") &&
+        !manifest.includes('"/api/users/[id]"')
+      );
+    });
     const check = spawnSync(
       process.execPath,
       [cli, "app", "generated/rpc.ts", "--params-file", "route-contract.ts", "--check"],

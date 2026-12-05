@@ -31,11 +31,10 @@ describe("middleware context composition", () => {
         .page(({ ctx }) => {
           const value = ctx[stringKey];
           expectTypeOf(value).toEqualTypeOf<{ id: string } | { name: string }>();
-          const unsafe = () => {
+          const _unsafe = () => {
             // @ts-expect-error the index can address the replaced field
             ctx[stringKey].id.toUpperCase();
           };
-          unsafe;
 
           return "name" in value ? value.name : value.id;
         }, pageOptions);
@@ -116,11 +115,10 @@ describe("middleware context composition", () => {
       .handle(({ ctx }) => {
         expectTypeOf(ctx[key]).toEqualTypeOf<{ id: string } | { name: string }>();
         expectTypeOf(ctx[0]).toEqualTypeOf<{ name: string }>();
-        const unsafe = () => {
+        const _unsafe = () => {
           // @ts-expect-error dynamic numeric access may hit the replaced value
           ctx[key].id.toUpperCase();
         };
-        unsafe;
 
         return { body: ctx[0].name };
       })
@@ -199,11 +197,10 @@ describe("middleware context composition", () => {
       .use(() => ({ ctx: { "0": { name: "new" } } }))
       .handle(({ ctx }) => {
         expectTypeOf(ctx[0]).toEqualTypeOf<{ name: string }>();
-        const unsafe = () => {
+        const _unsafe = () => {
           // @ts-expect-error numeric and string aliases address the same replaced value
           ctx[0].id.toUpperCase();
         };
-        unsafe;
 
         return { body: { user: ctx[0], trace: ctx.trace } };
       })
@@ -219,11 +216,10 @@ describe("middleware context composition", () => {
       .use(() => ({ ctx: { 0: { name: "new" } } }))
       .page(({ ctx }) => {
         expectTypeOf(ctx["0"]).toEqualTypeOf<{ name: string }>();
-        const unsafe = () => {
+        const _unsafe = () => {
           // @ts-expect-error string and numeric aliases address the same replaced value
           ctx["0"].id.toUpperCase();
         };
-        unsafe;
 
         return { user: ctx["0"], trace: ctx.trace };
       }, pageOptions);
@@ -239,11 +235,11 @@ describe("middleware context composition", () => {
       .use(({ ctx }) => {
         expectTypeOf(ctx.user).toEqualTypeOf<{ name: string }>();
         expectTypeOf(ctx.revision).toEqualTypeOf<string>();
-        const unsafe = () => {
+        const _unsafe = () => {
           // @ts-expect-error the whole user value was replaced
           ctx.user.id.toUpperCase();
         };
-        unsafe;
+
         expect(ctx).toEqual({ user: { name: "new" }, trace: "retained", revision: "updated" });
 
         return undefined;
@@ -297,15 +293,15 @@ describe("middleware context composition", () => {
                 : undefined,
         )
         .handle(({ ctx }) => {
-          const unsafe = () => {
+          const _unsafe = () => {
             // @ts-expect-error the replacement may remove id
             ctx.user.id.toUpperCase();
             // @ts-expect-error the middleware may preserve the original user
             ctx.user.name.toUpperCase();
             // @ts-expect-error this key is only added on one continuing path
-            ctx.added;
+            const _ctxAdded = ctx.added;
           };
-          unsafe;
+
           expectTypeOf(ctx.trace).toEqualTypeOf<string>();
 
           return { body: "name" in ctx.user ? ctx.user.name : ctx.user.id };
@@ -330,11 +326,10 @@ describe("middleware context composition", () => {
       .handle(({ ctx }) => {
         expectTypeOf(ctx.user).toEqualTypeOf<{ id: string } | { name: string } | undefined>();
         expectTypeOf(ctx.note).toEqualTypeOf<string | undefined>();
-        const unsafe = () => {
+        const _unsafe = () => {
           // @ts-expect-error optional replacement does not guarantee the original user
           ctx.user.id.toUpperCase();
         };
-        unsafe;
 
         return { body: ctx.user ?? null };
       });
@@ -406,15 +401,14 @@ describe("middleware context composition", () => {
       const handledPage = builder
         .handle(({ ctx }) => ({ body: ctx.user.name }))
         .page(({ data, ctx }) => {
-          const unsafe = () => {
+          const _unsafe = () => {
             // @ts-expect-error early exits preserve the original user
             ctx.user.name.toUpperCase();
             // @ts-expect-error later middleware replaces user on normal completion
             ctx.user.id.toUpperCase();
             // @ts-expect-error terminal result context extensions are not applied
-            ctx.ignored;
+            const _ctxIgnored = ctx.ignored;
           };
-          unsafe;
 
           return { data, user: ctx.user, trace: ctx.trace };
         }, pageOptions);
@@ -424,11 +418,10 @@ describe("middleware context composition", () => {
         trace: "retained",
       });
       const page = builder.page(({ ctx }) => {
-        const unsafe = () => {
+        const _unsafe = () => {
           // @ts-expect-error middleware-only renderers also include both paths
           ctx.user.id.toUpperCase();
         };
-        unsafe;
 
         return ctx.user;
       }, pageOptions);

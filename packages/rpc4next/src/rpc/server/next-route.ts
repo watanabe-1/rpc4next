@@ -118,9 +118,7 @@ const getContractValue = async (
         ok: true as const,
         value: await request.json(),
       };
-    } catch (error) {
-      error;
-
+    } catch {
       return {
         ok: false as const,
         message: "Invalid JSON body.",
@@ -134,9 +132,7 @@ const getContractValue = async (
         ok: true as const,
         value: formDataToObject(await request.formData()),
       };
-    } catch (error) {
-      error;
-
+    } catch {
       return {
         ok: false as const,
         message: "Invalid form-data body.",
