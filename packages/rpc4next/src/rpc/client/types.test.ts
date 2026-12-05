@@ -486,12 +486,11 @@ describe("route preset validation hook inference", () => {
     expectTypeOf<Extract<Result, { status: 200 }>>().toEqualTypeOf<
       TypedRpcResponse<{ ok: true }, 200, "application/json">
     >();
-    const checkNarrowing = async (result: Result) => {
+    const _checkNarrowing = async (result: Result) => {
       if (result.ok) {
         expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
       }
     };
-    checkNarrowing;
   });
 
   it("preserves exact response types for explicit undefined shared hooks", () => {
@@ -514,12 +513,11 @@ describe("route preset validation hook inference", () => {
     expectTypeOf<Extract<Result, { status: 200 }>>().toEqualTypeOf<
       TypedRpcResponse<{ ok: true }, 200, "application/json">
     >();
-    const checkNarrowing = async (result: Result) => {
+    const _checkNarrowing = async (result: Result) => {
       if (result.ok) {
         expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
       }
     };
-    checkNarrowing;
   });
 
   it("preserves exact response types for omitted hooks with catalog overrides", () => {
@@ -543,12 +541,11 @@ describe("route preset validation hook inference", () => {
     expectTypeOf<Extract<Result, { status: 200 }>>().toEqualTypeOf<
       TypedRpcResponse<{ ok: true }, 200, "application/json">
     >();
-    const checkNarrowing = async (result: Result) => {
+    const _checkNarrowing = async (result: Result) => {
       if (result.ok) {
         expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
       }
     };
-    checkNarrowing;
   });
 
   it("preserves exact response types for inline synchronous shared hooks", () => {
@@ -571,12 +568,11 @@ describe("route preset validation hook inference", () => {
     expectTypeOf<Extract<Result, { status: 200 }>>().toEqualTypeOf<
       TypedRpcResponse<{ ok: true }, 200, "application/json">
     >();
-    const checkNarrowing = async (result: Result) => {
+    const _checkNarrowing = async (result: Result) => {
       if (result.ok) {
         expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
       }
     };
-    checkNarrowing;
   });
 
   it("preserves exact response types for inline asynchronous shared hooks with catalog overrides", () => {
@@ -600,12 +596,11 @@ describe("route preset validation hook inference", () => {
     expectTypeOf<Extract<Result, { status: 200 }>>().toEqualTypeOf<
       TypedRpcResponse<{ ok: true }, 200, "application/json">
     >();
-    const checkNarrowing = async (result: Result) => {
+    const _checkNarrowing = async (result: Result) => {
       if (result.ok) {
         expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
       }
     };
-    checkNarrowing;
   });
 
   it("preserves exact response types for method hooks after omitted shared hooks", () => {
@@ -627,12 +622,11 @@ describe("route preset validation hook inference", () => {
     expectTypeOf<Extract<Result, { status: 200 }>>().toEqualTypeOf<
       TypedRpcResponse<{ ok: true }, 200, "application/json">
     >();
-    const checkNarrowing = async (result: Result) => {
+    const _checkNarrowing = async (result: Result) => {
       if (result.ok) {
         expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
       }
     };
-    checkNarrowing;
   });
 
   it("preserves exact response types for method hooks replacing shared hooks", () => {
@@ -655,11 +649,10 @@ describe("route preset validation hook inference", () => {
     expectTypeOf<Extract<Result, { status: 200 }>>().toEqualTypeOf<
       TypedRpcResponse<{ ok: true }, 200, "application/json">
     >();
-    const checkNarrowing = async (result: Result) => {
+    const _checkNarrowing = async (result: Result) => {
       if (result.ok) {
         expectTypeOf(await result.json()).toEqualTypeOf<{ ok: true }>();
       }
     };
-    checkNarrowing;
   });
 });

@@ -246,18 +246,6 @@ type ExpectedRedirectResponse =
 const _redirectFromActual: ExpectedRedirectResponse = {} as RedirectResponse;
 const _redirectFromExpected: RedirectResponse = {} as ExpectedRedirectResponse;
 
-_procedureContractFromActual;
-_procedureContractFromExpected;
-_procedureSubmitFromActual;
-_procedureSubmitFromExpected;
-_procedureGuardedFromActual;
-_procedureGuardedFromExpected;
-_procedureValidationBranchFromActual;
-_nativeResponseFromActual;
-_nativeResponseFromExpected;
-_redirectFromActual;
-_redirectFromExpected;
-
 type ResponsePreview = {
   status: number;
   ok: boolean;

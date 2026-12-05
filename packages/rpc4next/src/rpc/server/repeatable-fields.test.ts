@@ -52,6 +52,6 @@ describe("documented repeatable string schemas", () => {
     const input = { tag: ["a", 1] };
     expect(zodSchema.safeParse(input).success).toBe(false);
     expect(v.safeParse(valibotSchema, input).success).toBe(false);
-    expect(() => arkSchema.assert(input)).toThrow();
+    expect(() => arkSchema.assert(input)).toThrow("tag[1] must be a string (was a number)");
   });
 });
