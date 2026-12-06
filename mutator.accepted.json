@@ -1,0 +1,34 @@
+{
+  "142cqt0hehy": {
+    "reason": "Equivalent: all header sources are lowercased before hasUserContentType. A content-type key returns in the preceding fast path; otherwise the fallback and each mutated callback both return false.",
+    "where": "packages/rpc4next/src/rpc/client/http-method.ts:38:39 toLowerCase -> toUpperCase"
+  },
+  "1lrtsja51av": {
+    "reason": "Equivalent: all header sources are lowercased before hasUserContentType. A content-type key returns in the preceding fast path; otherwise the fallback and each mutated callback both return false.",
+    "where": "packages/rpc4next/src/rpc/client/http-method.ts:38:37 k.toLowerCase() === \"content-type\" -> false"
+  },
+  "1np7br00rvl": {
+    "reason": "Equivalent within the documented Fetch-valid header-name contract, including custom fetch. Header names are lowercased and cannot be empty, so the empty-name fast path never succeeds; the fallback still detects content-type. Empty header names are unsupported, not silently treated as valid.",
+    "where": "packages/rpc4next/src/rpc/client/http-method.ts:36:7 \"content-type\" -> \"\""
+  },
+  "1ztt3dzpu7w": {
+    "reason": "Equivalent within the documented Fetch-valid header-name contract, including custom fetch. Existing lowercase content-type returns in the fast path; remaining valid header names cannot be empty, so the empty-name fallback stays false. Empty header names are unsupported.",
+    "where": "packages/rpc4next/src/rpc/client/http-method.ts:38:57 \"content-type\" -> \"\""
+  },
+  "24n5vvxqzcd": {
+    "reason": "Equivalent for stable cookie maps: without the empty-map early return, Object.entries of an empty map joins to an empty string and the later cookieFromMap guard returns the same merged headers. Nonempty maps take the same path; stateful enumeration proxies are not a cookie-map contract.",
+    "where": "packages/rpc4next/src/rpc/client/http-method.ts:157:36 Object.keys(methodParamCookies).length === 0 -> false"
+  },
+  "i6zzbjomb6": {
+    "reason": "Equivalent: all header sources are lowercased before hasUserContentType. A content-type key returns in the preceding fast path; otherwise the fallback and each mutated callback both return false.",
+    "where": "packages/rpc4next/src/rpc/client/http-method.ts:38:37 k.toLowerCase() === \"content-type\" -> undefined"
+  },
+  "nnfdd67jiq": {
+    "reason": "Equivalent for public callers: rpc-client dispatches to httpMethod only for shared HTTP_METHOD_FUNC_KEYS, all with a single leading dollar sign. Dropping the start anchor removes the same leading character for every supported method key; httpMethod is not a package export.",
+    "where": "packages/rpc4next/src/rpc/client/http-method.ts:97:30 /^\\$/ -> /\\$/"
+  },
+  "w4m24k7514": {
+    "reason": "Equivalent: all header sources are normalized to lowercase before hasUserContentType. Without its fast path, the following scan still detects an existing content-type and returns false when absent.",
+    "where": "packages/rpc4next/src/rpc/client/http-method.ts:36:7 \"content-type\" in h -> false"
+  }
+}
