@@ -882,7 +882,9 @@ const response = await rpc.api["request-meta"].$get({
 Managed mode removes cookie values from typed RPC call arguments and rejects them at runtime;
 it does not set or verify cookies. A custom `fetch` receives any Cookie header configured through
 request init, including in browsers; the native browser `fetch` uses the cookie
-store instead. Server-issued
+store instead. Request header names must be valid Fetch header names, including
+when using a custom `fetch`. Empty names are unsupported. The client does not add
+runtime validation for header names before calling a custom transport. Server-issued
 `HttpOnly` cookies are available to requests without exposing their values to
 JavaScript. For cross-origin browser calls, set appropriate credentials, for
 example `{ cookieMode: "managed", init: { credentials: "include" } }`; cookie

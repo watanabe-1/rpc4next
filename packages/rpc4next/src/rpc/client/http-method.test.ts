@@ -882,6 +882,44 @@ describe("httpMethod (integration test without excessive mocks)", () => {
     expect(fetchCalled).toBe(false);
   });
 
+  it.each(["window", "document"])(
+    "allows explicit cookies on a server with only a %s shim",
+    async (shim) => {
+      vi.stubGlobal("window", undefined);
+      vi.stubGlobal("document", undefined);
+      vi.stubGlobal(shim, {});
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response());
+      const request = httpMethod("$get", ["http://example.com", "api"], {}, [], {
+        cookieMode: "explicit",
+        fetch,
+      });
+
+      await request({ requestHeaders: { cookies: { session: "abc" }, headers: undefined } });
+
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(fetch.mock.calls[0]?.[1]?.headers).toEqual({ cookie: "session=abc" });
+    },
+  );
+
+  it.each(["window", "document"])(
+    "retains managed transport cookies on a server with only a %s shim",
+    async (shim) => {
+      vi.stubGlobal("window", undefined);
+      vi.stubGlobal("document", undefined);
+      vi.stubGlobal(shim, {});
+      const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response());
+      global.fetch = fetch;
+      const request = httpMethod("$get", ["http://example.com", "api"], {}, [], {
+        init: { headers: { Cookie: "transport=1" } },
+      });
+
+      await request();
+
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(fetch.mock.calls[0]?.[1]?.headers).toEqual({ cookie: "transport=1" });
+    },
+  );
+
   it("rejects explicit mode in browser runtimes before calling fetch", async () => {
     simulateBrowserRuntime();
     const fetch = vi.fn<typeof globalThis.fetch>();
