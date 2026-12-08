@@ -23,7 +23,7 @@
     "rpc4next": "workspace:*"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "rpc4next-cli": "workspace:*"
