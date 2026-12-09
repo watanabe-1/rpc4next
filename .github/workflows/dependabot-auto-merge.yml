@@ -16,7 +16,7 @@ permissions: {}
 
 jobs:
   auto-merge:
-    uses: watanabe-1/github-actions-common/.github/workflows/dependabot-auto-merge.yml@2d562190e985814caf8740b26f00c01cd9788d51 # v1.2.12
+    uses: watanabe-1/github-actions-common/.github/workflows/dependabot-auto-merge.yml@847ed5e430975032e76714c59a80bf28c332429c # v1.2.16
     permissions:
       contents: write
       pull-requests: write
