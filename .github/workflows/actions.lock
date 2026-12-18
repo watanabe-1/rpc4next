@@ -6,24 +6,24 @@ workflows:
     '.github/workflows/autofix.yml': []
     '.github/workflows/bun-test.yml':
         - 'actions/checkout@v7.0.1'
-        - 'watanabe-1/github-actions-common@v1.2.20'
+        - 'watanabe-1/github-actions-common@v1.2.24'
     '.github/workflows/dependabot-auto-merge.yml': []
     '.github/workflows/e2e-test.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
-        - 'watanabe-1/github-actions-common@v1.2.20'
+        - 'watanabe-1/github-actions-common@v1.2.24'
     '.github/workflows/gha-static-check.yml':
         - 'actions/checkout@v7.0.1'
     '.github/workflows/node-test.yml':
         - 'actions/checkout@v7.0.1'
         - 'davelosert/vitest-coverage-report-action@v2.13.2'
-        - 'watanabe-1/github-actions-common@v1.2.20'
+        - 'watanabe-1/github-actions-common@v1.2.24'
     '.github/workflows/pr-auto-approve.yml': []
     '.github/workflows/pr-labeler.yml': []
     '.github/workflows/publish.yml':
         - 'actions/checkout@v7.0.1'
-        - 'googleapis/release-please-action@v5.0.0'
-        - 'watanabe-1/github-actions-common@v1.2.20'
+        - 'googleapis/release-please-action@v5.0.2'
+        - 'watanabe-1/github-actions-common@v1.2.24'
     '.github/workflows/renovate-auto-approve.yml': []
     '.github/workflows/renovate.yml':
         - 'actions/checkout@v7.0.1'
@@ -65,9 +65,9 @@ dependencies:
         commit: 'sha1-74c2d9210b4fc44c84d8213f61d7ec99837b7aa0'
         owner_id: 4287128
         repo_id: 501176456
-    'googleapis/release-please-action@v5.0.0':
-        ref: 'v5.0.0'
-        commit: 'sha1-45996ed1f6d02564a971a2fa1b5860e934307cf7'
+    'googleapis/release-please-action@v5.0.2':
+        ref: 'v5.0.2'
+        commit: 'sha1-668c1de704f17c706ec89857d41bc761a4835d9a'
         owner_id: 16785467
         repo_id: 262236530
     'oven-sh/setup-bun@v2.2.0':
@@ -80,9 +80,9 @@ dependencies:
         commit: 'sha1-0f8f1d776438c9c3eac685549bef128e74fc332d'
         owner_id: 38656520
         repo_id: 252754603
-    'watanabe-1/github-actions-common@v1.2.20':
-        ref: 'v1.2.20'
-        commit: 'sha1-7f296987f35564c3383337b0e536bcbd6cd9d96f'
+    'watanabe-1/github-actions-common@v1.2.24':
+        ref: 'v1.2.24'
+        commit: 'sha1-71eef900624f82cced9b167fcf4fc9cb2fabaf4d'
         owner_id: 96782802
         repo_id: 1381583967
         uses:

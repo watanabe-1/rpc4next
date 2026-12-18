@@ -11,6 +11,6 @@ permissions: {}
 
 jobs:
   approve:
-    uses: watanabe-1/github-actions-common/.github/workflows/pr-auto-approve.yml@7f296987f35564c3383337b0e536bcbd6cd9d96f # v1.2.20
+    uses: watanabe-1/github-actions-common/.github/workflows/pr-auto-approve.yml@71eef900624f82cced9b167fcf4fc9cb2fabaf4d # v1.2.24
     permissions:
       pull-requests: write
