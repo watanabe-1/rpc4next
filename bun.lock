@@ -10,7 +10,7 @@
         "@types/node": "^26.6.12",
         "@vitest/coverage-v8": "^5.1.2",
         "@vitest/ui": "^5.1.2",
-        "arktype": "^3.0.9",
+        "arktype": "^3.0.10",
         "diff2prompt": "^0.0.15",
         "esbuild": "^0.28.2",
         "fast-glob": "^3.3.3",
@@ -530,7 +530,7 @@
 
     "ansi-styles": ["ansi-styles@6.2.3", "", {}, "sha512-4Dj6M28JB+oAH8kFkTLUo+a2jwOFkuqb3yucU0CANcRRUbxS0cP0nZYCGjcc3BNXwRIsUVmDGgzawme7zvJHvg=="],
 
-    "arktype": ["arktype@3.0.9", "", { "bin": { "ark": "out/cli.js" } }, "sha512-NKDNyPIgwXJuydAhUoio+wWWcjJ5d1wEQsQgcvq+bXVDNuOlbodz3u0JUTIq3+LTJA5or0DmSHsgrYcMO+GB0Q=="],
+    "arktype": ["arktype@3.0.10", "", { "bin": { "ark": "out/cli.js" } }, "sha512-PLhv5s5u3eOzejotzP3m8z0s09BL6bui0jPZdB6UcM4tTUSIa4BdelXoCM8L+fElTzqExMw9XHSQniPSUQ6meg=="],
 
     "ast-v8-to-istanbul": ["ast-v8-to-istanbul@1.0.8", "", { "dependencies": { "@jridgewell/trace-mapping": "^0.3.31", "estree-walker": "^3.0.3", "js-tokens": "^10.0.0" } }, "sha512-lPdpagk13ANXV+HClJEpCZM7kUsl5XcvgqKzZhaj6Ve1ZFICcY2sGhAN1n1vT0tML6EclT7bfVgTxqL57Gkpow=="],
 

@@ -44,7 +44,7 @@
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "@vitest/ui": "^5.1.2",
-    "arktype": "^3.0.9",
+    "arktype": "^3.0.10",
     "diff2prompt": "^0.0.15",
     "esbuild": "^0.28.2",
     "fast-glob": "^3.3.3",
