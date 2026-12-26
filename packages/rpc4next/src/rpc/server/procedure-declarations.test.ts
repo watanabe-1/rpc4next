@@ -1,6 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { API } from "typescript/unstable/sync";
+import { createFileSystemLayer } from "typescript/fs";
+import { API } from "typescript/sync";
 import { describe, expect, it } from "vitest";
 
 describe("procedure declaration exports", () => {
@@ -37,11 +38,10 @@ ${Array.from({ length: 20 }, (_, index) => `key${index}: { id: "old" },`).join("
 ${Array.from({ length: 20 }, (_, index) => `.use(() => replace ? { ctx: { key${index}: { name: "new" } } } : undefined)`).join("\n")}
   .handle(({ ctx }) => ({ body: ctx }));
 `;
-    const normalize = (name: string) => path.resolve(name).replaceAll("\\", "/").toLowerCase();
-    const files = new Map([
-      [normalize(fileName), source],
+    const fileSystem = createFileSystemLayer([
+      [fileName, source],
       [
-        normalize(configName),
+        configName,
         JSON.stringify({
           extends: path.resolve(directory, "../../../tsconfig.json"),
           compilerOptions: {
@@ -57,16 +57,10 @@ ${Array.from({ length: 20 }, (_, index) => `.use(() => replace ? { ctx: { key${i
         }),
       ],
     ]);
-    const api = new API({
-      cwd: process.cwd(),
-      fs: {
-        readFile: (name) => files.get(normalize(name)),
-        fileExists: (name) => (files.has(normalize(name)) ? true : undefined),
-      },
-    });
+    const api = new API({ cwd: process.cwd() });
     try {
-      const snapshot = api.updateSnapshot({ openProjects: [configName] });
-      const project = snapshot.getProject(configName);
+      const snapshot = api.createSnapshot({ openProjects: [configName], fileSystem });
+      const project = snapshot.getConfiguredProject(configName);
       expect(project).toBeDefined();
       expect(project?.program.getSyntacticDiagnostics(fileName)).toEqual([]);
       expect(project?.program.getSemanticDiagnostics(fileName)).toEqual([]);
