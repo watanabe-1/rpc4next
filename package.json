@@ -39,7 +39,7 @@
     "diff2prompt": "diff2prompt"
   },
   "devDependencies": {
-    "@mizchi/mutator": "0.5.10",
+    "@mizchi/mutator": "0.5.13",
     "@types/bun": "^1.5.0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
