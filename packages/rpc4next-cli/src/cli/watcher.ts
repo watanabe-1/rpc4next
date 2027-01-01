@@ -2,7 +2,7 @@ import chokidar from "chokidar";
 import fs from "node:fs";
 import path from "node:path";
 
-import { ROUTE_CONTRACT_GENERATED_MARKER } from "./core/generate-path-structure.js";
+import { isGeneratedFile } from "./core/generated-file-safety.js";
 import { metadataRevision, readNextRouteTable } from "./core/next-route-table.js";
 import { relativeFromRoot } from "./core/path-utils.js";
 import { debounceOnceRunningWithTrailing } from "./debounce.js";
@@ -12,8 +12,6 @@ export type WatcherDisposer = () => Promise<void>;
 
 const WATCH_INTERVAL_MS = 300;
 const isSourceFile = (file: string) => /\.[cm]?[jt]sx?$/.test(file);
-const isGeneratedFile = (file: string) =>
-  fs.readFileSync(file, "utf8").startsWith(ROUTE_CONTRACT_GENERATED_MARKER);
 
 const shouldRegenerate = (event: string, file: string) => {
   if (event === "addDir" || event === "unlinkDir") return true;

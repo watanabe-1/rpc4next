@@ -2,14 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { SUCCESS_INDENT_LEVEL, SUCCESS_PAD_LENGTH, SUCCESS_SEPARATOR } from "./constants.js";
-import {
-  generateTestManifest,
-  generatePathStructure,
-  ROUTE_CONTRACT_GENERATED_MARKER,
-} from "./core/generate-path-structure.js";
+import { generateTestManifest, generatePathStructure } from "./core/generate-path-structure.js";
 import {
   assertNotNextReservedFile,
   generatedTargetKey,
+  isGeneratedFile,
   validateGeneratedTargets,
 } from "./core/generated-file-safety.js";
 import { isPathWithin, relativeFromRoot } from "./core/path-utils.js";
@@ -107,7 +104,7 @@ function* staleParamsFiles(
 
     // Files can disappear between scanning and cleanup in watch mode.
     if (mode === "generate" && !fs.existsSync(resolved)) continue;
-    if (fs.readFileSync(resolved, "utf8").includes(ROUTE_CONTRACT_GENERATED_MARKER)) {
+    if (isGeneratedFile(resolved)) {
       yield resolved;
     }
   }

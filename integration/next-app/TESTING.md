@@ -49,7 +49,7 @@ bun run integration:next-app:e2e
 
 The `e2e` script regenerates RPC types and exports OpenAPI before launching Playwright. If you invoke Playwright directly, [generate both artifacts first](./OPENAPI.md#run-the-fixture).
 
-The [standard suite](./playwright.config.ts) starts the app on port 3100 and the [base path suite](./playwright.base-path.config.ts) uses port 3101 under `/docs`. Each sets `RPC_ORIGIN` for server-side requests. Check that both ports are free. The standard suite can reuse an existing server outside CI, including one from a different checkout.
+The [standard suite](./playwright.config.ts) starts the app on port 3100 and the [base path suite](./playwright.base-path.config.ts) uses port 3101 under `/docs`. Each sets `RPC_ORIGIN` for server-side requests. Keep both ports free because each suite starts a fresh server locally and in CI.
 
 To run just one suite from `integration/next-app`, use `bun run e2e` or `bun run e2e:base-path`. For a visible browser, run `bun run e2e -- --headed`.
 
