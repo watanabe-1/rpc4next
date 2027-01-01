@@ -13,7 +13,7 @@ For an introduction to writing routes and consuming responses, start with the [e
 | Navigation and page rendering                       | [Example screens](./e2e/app.spec.ts), [page behavior](./e2e/pages.spec.ts) and [URL resolution](./e2e/routing.spec.ts)                                                                                             |
 | URL prefixes or rewrites                            | [Base path tests](./e2e-base-path/base-path.spec.ts)                                                                                                                                                               |
 
-For the opt-in [OpenAPI experiment](./OPENAPI.md), see the [schema tests](./src/openapi.test.ts) and [live route comparison](./e2e/openapi.spec.ts).
+For the opt-in [OpenAPI export](./OPENAPI.md), see the [manifest tests](./src/openapi.test.ts) and [live route comparison](./e2e/openapi.spec.ts). Run `bun run generate:openapi` after RPC generation before invoking Playwright directly.
 
 Run `bun run typecheck` to check the [invalid inputs](./src/type-tests/invalid-inputs.ts). TypeScript verifies the expected errors without executing those requests. Vitest runs the files named `*.test.ts`.
 
