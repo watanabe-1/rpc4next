@@ -6,6 +6,7 @@ import * as configModule from "./config.js";
 import { EXIT_FAILURE } from "./constants.js";
 import * as initCommand from "./init/init-command.js";
 import * as loggerModule from "./logger.js";
+import * as openapi from "./openapi.js";
 import * as watcherModule from "./watcher.js";
 
 const flushAsync = async () => {
@@ -36,6 +37,28 @@ describe("runCli", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("dispatches OpenAPI export and check without running RPC generation", async () => {
+    const generate = vi.spyOn(openapi, "exportOpenApi").mockResolvedValue();
+    runCli(["node", "cli", "openapi"]);
+    await flushAsync();
+    expect(generate).toHaveBeenCalledWith("openapi.json", false);
+    runCli(["openapi", "--output", "docs/public.openapi.json", "--check"]);
+    await flushAsync();
+    expect(generate).toHaveBeenCalledWith("docs/public.openapi.json", true);
+    expect(configModule.loadCliConfig).not.toHaveBeenCalled();
+    expect(processExitSpy).toHaveBeenCalledWith(0);
+  });
+
+  it("reports OpenAPI export failures and rejects incompatible flags", async () => {
+    const generate = vi.spyOn(openapi, "exportOpenApi").mockRejectedValue(new Error("stale"));
+    runCli(["openapi", "--watch"]);
+    expect(generate).not.toHaveBeenCalled();
+    runCli(["openapi", "--check"]);
+    await flushAsync();
+    expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining("stale"));
+    expect(processExitSpy).toHaveBeenCalledWith(1);
   });
 
   it("calls handleCli with required positionals", async () => {

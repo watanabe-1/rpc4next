@@ -39,6 +39,7 @@ export type {
   ProcedurePageInputTarget as PageInputTarget,
 } from "./next-page";
 export type { NextPageProps } from "./next-page";
+export { createOpenApiDocument, type OpenApiOperation, type OpenApiOptions } from "./openapi";
 export { createPageProcedure, createRouteProcedure, procedure } from "./procedure";
 export type { ProcedureContextAddition, ProcedureContextUpdate } from "./procedure";
 export type { StandardSchemaV1, StandardSchemaV1Issue } from "./standard-schema";

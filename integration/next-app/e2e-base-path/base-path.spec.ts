@@ -16,6 +16,10 @@ test("basePath applies to RPC requests and Next.js navigation", async ({ page })
   expect(await response.json()).toMatchObject({ userId: "demo-user", includePosts: true });
 
   await page.goto("/docs");
+  await expect(
+    page.getByText("/docs/api/users/demo-user?includePosts=true", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("/docs/api/posts", { exact: true })).toBeVisible();
   const link = page.getByRole("link", { name: "Open generated user" });
   await expect(link).toHaveAttribute("href", "/docs/users/demo-user");
   await link.click();

@@ -13,11 +13,13 @@ For an introduction to writing routes and consuming responses, start with the [e
 | Navigation and page rendering                       | [Example screens](./e2e/app.spec.ts), [page behavior](./e2e/pages.spec.ts) and [URL resolution](./e2e/routing.spec.ts)                                                                                             |
 | URL prefixes or rewrites                            | [Base path tests](./e2e-base-path/base-path.spec.ts)                                                                                                                                                               |
 
-For the opt-in [OpenAPI experiment](./OPENAPI.md), see the [schema tests](./src/openapi.test.ts) and [live route comparison](./e2e/openapi.spec.ts).
+For the opt-in [OpenAPI export](./OPENAPI.md), see the [manifest tests](./src/openapi.test.ts) and [live route comparison](./e2e/openapi.spec.ts). Run `bun run generate:openapi` after RPC generation before invoking Playwright directly.
 
 Run `bun run typecheck` to check the [invalid inputs](./src/type-tests/invalid-inputs.ts). TypeScript verifies the expected errors without executing those requests. Vitest runs the files named `*.test.ts`.
 
-The [diagnostic page](<./app/(fixtures)/procedure-examples/page.tsx>) displays raw responses alongside handwritten type summaries. When changing one of these endpoints, compare its live response with the summary and the [compile-time assertions](./src/type-tests/procedure-examples.ts). TypeScript checks the assertions during typecheck. It cannot detect stale text in a summary.
+The [walkthrough tests](./e2e/walkthrough.spec.ts) exercise the home page against live routes and simulate a failed request to check recovery.
+
+The [diagnostic page](<./app/(fixtures)/procedure-examples/page.tsx>) shows the same arguments passed to the [six RPC methods](<./app/(fixtures)/procedure-examples/examples.ts>). TypeScript checks the status keys against each generated response union. Broad responses display `HttpStatusCode`. The [type assertions](./src/type-tests/procedure-examples.ts) check payloads, while [Playwright](./e2e/app.spec.ts) checks the live result inside each example. Review explanatory text when changing an endpoint.
 
 ## Validate a change
 
