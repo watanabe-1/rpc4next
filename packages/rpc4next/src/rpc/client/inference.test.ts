@@ -53,6 +53,12 @@ describe("response payload types", () => {
 
     expectTypeOf<InferRpcResponseType<Method>>().toEqualTypeOf<"done">();
     expectTypeOf<InferRpcResponseType<Method, "error">>().toEqualTypeOf<"failed">();
+    expectTypeOf<InferRpcResponseType<Method, "success", "response">>().toEqualTypeOf<Success>();
+    expectTypeOf<InferRpcResponseType<Method, "error", "response">>().toEqualTypeOf<Failure>();
+    expectTypeOf<InferRpcResponseType<Response, "success", "response">>().toEqualTypeOf<Response>();
+    expectTypeOf<InferRpcResponseType<Response, "error", "response">>().toBeNever();
+    expectTypeOf<InferRpcResponseType<Failure, "success", "response">>().toBeNever();
+    expectTypeOf<InferRpcResponseType<undefined, "success", "response">>().toBeNever();
   });
 
   type NotFoundResponse = TypedNextResponse<
@@ -60,6 +66,26 @@ describe("response payload types", () => {
     404,
     "application/json"
   >;
+
+  it("narrows a single response carrying both success and failure statuses", () => {
+    type Result = TypedNextResponse<{ message: string }, 200 | 404, "application/json">;
+    type Success = InferRpcResponseType<Result, "success", "response">;
+    type Failure = InferRpcResponseType<Result, "error", "response">;
+    expectTypeOf<Success["status"]>().toEqualTypeOf<200>();
+    expectTypeOf<Success["ok"]>().toEqualTypeOf<true>();
+    expectTypeOf<Failure["status"]>().toEqualTypeOf<404>();
+    expectTypeOf<Failure["ok"]>().toEqualTypeOf<false>();
+    expectTypeOf<InferRpcResponseType<Success, "error", "response">>().toBeNever();
+    expectTypeOf<InferRpcResponseType<Failure, "success", "response">>().toBeNever();
+  });
+
+  it("does not expose a known 404 as a successful response", () => {
+    type Method = () => Promise<NotFoundResponse>;
+    expectTypeOf<InferRpcResponseType<Method, "success", "response">>().toBeNever();
+    expectTypeOf<
+      InferRpcResponseType<Method, "error", "response">
+    >().toEqualTypeOf<NotFoundResponse>();
+  });
 
   it("keeps envelope codes when text or custom JSON errors are mixed in", () => {
     type TextError = TypedNextResponse<"rate-limited", 429, "text/plain">;

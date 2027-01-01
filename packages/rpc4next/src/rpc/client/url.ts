@@ -21,7 +21,8 @@ const buildUrlSuffix = (url?: UrlOptions) => {
     }
   }
 
-  const query = searchParams ? `?${searchParams.toString()}` : "";
+  const serialized = searchParams?.toString();
+  const query = serialized ? `?${serialized}` : "";
   const hash = url.hash ? `#${encodeURIComponent(url.hash)}` : "";
 
   return query + hash;
