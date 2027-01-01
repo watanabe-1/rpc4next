@@ -1,0 +1,225 @@
+import { createRpcClient } from "rpc4next/client";
+import { describe, expect, it } from "vitest";
+
+import type { PathStructure } from "../../generated/rpc";
+
+type UrlExpectation = {
+  path: string;
+  relativePath: string;
+  pathname: string;
+  params: Record<string, string | string[] | undefined>;
+};
+
+const baseUrl = "http://127.0.0.1:3000";
+
+describe("Generated client $url", () => {
+  const client = createRpcClient<PathStructure>(baseUrl);
+
+  const cases: Array<{
+    name: string;
+    actual: () => UrlExpectation;
+    expected: UrlExpectation;
+  }> = [
+    {
+      name: "dynamic API route with query",
+      actual: () =>
+        client.api.users._userId("demo-user").$url({
+          query: { includePosts: "true" },
+        }),
+      expected: {
+        path: `${baseUrl}/api/users/demo-user?includePosts=true`,
+        relativePath: "/api/users/demo-user?includePosts=true",
+        pathname: "/api/users/[userId]",
+        params: { userId: "demo-user" },
+      },
+    },
+    {
+      name: "static API route",
+      actual: () => client.api.posts.$url(),
+      expected: {
+        path: `${baseUrl}/api/posts`,
+        relativePath: "/api/posts",
+        pathname: "/api/posts",
+        params: {},
+      },
+    },
+    {
+      name: "top-level static page route",
+      actual: () => client.feed.$url(),
+      expected: {
+        path: `${baseUrl}/feed`,
+        relativePath: "/feed",
+        pathname: "/feed",
+        params: {},
+      },
+    },
+    {
+      name: "procedure page route with typed query",
+      actual: () => client.patterns.search.$url({ query: { q: "runtime" } }),
+      expected: {
+        path: `${baseUrl}/patterns/search?q=runtime`,
+        relativePath: "/patterns/search?q=runtime",
+        pathname: "/patterns/search",
+        params: {},
+      },
+    },
+    {
+      name: "native page route with exported query type",
+      actual: () => client.patterns["native-query"].$url({ query: { term: "runtime", page: "2" } }),
+      expected: {
+        path: `${baseUrl}/patterns/native-query?term=runtime&page=2`,
+        relativePath: "/patterns/native-query?term=runtime&page=2",
+        pathname: "/patterns/native-query",
+        params: {},
+      },
+    },
+    {
+      name: "native page route with inferred searchParams query type",
+      actual: () => client.patterns["inferred-query"].$url({ query: { foo: "runtime" } }),
+      expected: {
+        path: `${baseUrl}/patterns/inferred-query?foo=runtime`,
+        relativePath: "/patterns/inferred-query?foo=runtime",
+        pathname: "/patterns/inferred-query",
+        params: {},
+      },
+    },
+    {
+      name: "native API route with params and exported query type",
+      actual: () =>
+        client.api["next-native"]._itemId("native-item").$url({
+          query: { filter: "recent" },
+        }),
+      expected: {
+        path: `${baseUrl}/api/next-native/native-item?filter=recent`,
+        relativePath: "/api/next-native/native-item?filter=recent",
+        pathname: "/api/next-native/[itemId]",
+        params: { itemId: "native-item" },
+      },
+    },
+    {
+      name: "nested dynamic page route",
+      actual: () => client.photo._id("photo-1").comments._commentId("c-9").$url(),
+      expected: {
+        path: `${baseUrl}/photo/photo-1/comments/c-9`,
+        relativePath: "/photo/photo-1/comments/c-9",
+        pathname: "/photo/[id]/comments/[commentId]",
+        params: { id: "photo-1", commentId: "c-9" },
+      },
+    },
+    {
+      name: "catch-all page route",
+      actual: () => client.patterns["catch-all"].___parts(["alpha", "beta"]).$url(),
+      expected: {
+        path: `${baseUrl}/patterns/catch-all/alpha/beta`,
+        relativePath: "/patterns/catch-all/alpha/beta",
+        pathname: "/patterns/catch-all/[...parts]",
+        params: { parts: ["alpha", "beta"] },
+      },
+    },
+    {
+      name: "single dynamic page route",
+      actual: () => client.patterns.dynamic._category("hello-world").$url(),
+      expected: {
+        path: `${baseUrl}/patterns/dynamic/hello-world`,
+        relativePath: "/patterns/dynamic/hello-world",
+        pathname: "/patterns/dynamic/[category]",
+        params: { category: "hello-world" },
+      },
+    },
+    {
+      name: "nested dynamic page route under patterns",
+      actual: () => client.patterns.dynamic._category("books")._item("ts-guide").$url(),
+      expected: {
+        path: `${baseUrl}/patterns/dynamic/books/ts-guide`,
+        relativePath: "/patterns/dynamic/books/ts-guide",
+        pathname: "/patterns/dynamic/[category]/[item]",
+        params: { category: "books", item: "ts-guide" },
+      },
+    },
+    {
+      name: "dynamic page route with encoded params",
+      actual: () =>
+        client.patterns.dynamic._category("sci fi")._item("a/b").$url({ hash: "section-1" }),
+      expected: {
+        path: `${baseUrl}/patterns/dynamic/sci%20fi/a%2Fb#section-1`,
+        relativePath: "/patterns/dynamic/sci%20fi/a%2Fb#section-1",
+        pathname: "/patterns/dynamic/[category]/[item]",
+        params: { category: "sci fi", item: "a/b" },
+      },
+    },
+    {
+      name: "optional catch-all page route with segments",
+      actual: () => client.patterns["optional-catch-all"]._____parts(["one", "two"]).$url(),
+      expected: {
+        path: `${baseUrl}/patterns/optional-catch-all/one/two`,
+        relativePath: "/patterns/optional-catch-all/one/two",
+        pathname: "/patterns/optional-catch-all/[[...parts]]",
+        params: { parts: ["one", "two"] },
+      },
+    },
+    {
+      name: "grouped route flattened into public URL",
+      actual: () => client.patterns.reports.$url(),
+      expected: {
+        path: `${baseUrl}/patterns/reports`,
+        relativePath: "/patterns/reports",
+        pathname: "/patterns/reports",
+        params: {},
+      },
+    },
+  ];
+
+  for (const testCase of cases) {
+    it(`builds ${testCase.name}`, () => {
+      expect(testCase.actual()).toEqual(testCase.expected);
+    });
+  }
+
+  it("should allow optional catch-all page routes without segments", () => {
+    expect(client.patterns["optional-catch-all"]._____parts().$url()).toEqual({
+      path: `${baseUrl}/patterns/optional-catch-all`,
+      relativePath: "/patterns/optional-catch-all",
+      pathname: "/patterns/optional-catch-all/[[...parts]]",
+      params: { parts: undefined },
+    });
+  });
+
+  it("should treat escaped underscore folders as static page routes", () => {
+    expect(client.patterns["%5Fescaped"].$url()).toEqual({
+      path: `${baseUrl}/patterns/_escaped`,
+      relativePath: "/patterns/_escaped",
+      pathname: "/patterns/_escaped",
+      params: {},
+    });
+  });
+
+  it("should preserve malformed encoded static segments as raw page routes", () => {
+    expect(client.patterns["%E3%81%ZZ"].$url()).toEqual({
+      path: `${baseUrl}/patterns/%E3%81%ZZ`,
+      relativePath: "/patterns/%E3%81%ZZ",
+      pathname: "/patterns/%E3%81%ZZ",
+      params: {},
+    });
+  });
+
+  it("should hide internal branches while exposing flattened parallel public routes", () => {
+    expect("_private" in client.patterns).toBe(false);
+    expect("@analytics" in client.patterns.parallel).toBe(false);
+    expect("@team" in client.patterns.parallel).toBe(false);
+    expect("@modal" in client.feed).toBe(false);
+    expect("@drilldown" in client.feed).toBe(false);
+
+    expect(client.patterns.parallel.views.$url()).toEqual({
+      path: `${baseUrl}/patterns/parallel/views`,
+      relativePath: "/patterns/parallel/views",
+      pathname: "/patterns/parallel/views",
+      params: {},
+    });
+    expect(client.patterns.parallel.members.$url()).toEqual({
+      path: `${baseUrl}/patterns/parallel/members`,
+      relativePath: "/patterns/parallel/members",
+      pathname: "/patterns/parallel/members",
+      params: {},
+    });
+  });
+});

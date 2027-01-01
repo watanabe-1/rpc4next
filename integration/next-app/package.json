@@ -7,7 +7,7 @@
     "dev:e2e": "bun --bun next dev --port 3100",
     "build": "bun run generate:rpc && bun --bun next build",
     "start": "bun --bun next start",
-    "test": "bun run generate:rpc && bun --bun tsc --noEmit && vitest run --config ../../vitest.config.ts src/*.test.ts",
+    "test": "bun run generate:rpc && bun --bun tsc --noEmit && bun run --cwd ../.. test integration/next-app/src/",
     "e2e": "bun run generate:rpc && bun --bun playwright test",
     "e2e:base-path": "bun --bun playwright test --config playwright.base-path.config.ts",
     "typecheck": "bun run generate:rpc && bun --bun tsc --noEmit",
