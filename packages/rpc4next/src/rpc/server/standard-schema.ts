@@ -59,3 +59,17 @@ export const isStandardSchemaV1 = (value: unknown): value is StandardSchemaV1 =>
     typeof value["~standard"].validate === "function"
   );
 };
+
+export const getStandardSchemaMessage = (issues: readonly StandardSchemaV1Issue[]) => {
+  return issues[0]?.message ?? "Validation failed.";
+};
+
+export const parseOutputWithSchema = async (schema: StandardSchemaV1, value: unknown) => {
+  const result = await schema["~standard"].validate(value);
+
+  if (result.issues) {
+    throw new Error("Procedure output validation failed.");
+  }
+
+  return result.value;
+};

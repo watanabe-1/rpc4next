@@ -7,11 +7,54 @@ import type {
   ErrorResponseCode,
   ErrorResponsePayload,
   InferRpcErrorCode,
+  InferRpcRequestType,
+  InferRpcResponseType,
   SuccessfulJsonPayload,
   SuccessfulResponsePayload,
 } from "./inference";
 
+describe("request input types", () => {
+  it("selects required inputs by field, including a union of targets", () => {
+    type Input = {
+      url: { query: { page: string } };
+      body: { json: { name: string } };
+      requestHeaders: { headers: { version: string }; cookies: { session: string } };
+    };
+    type Method = (input: Input) => Promise<Response>;
+
+    expectTypeOf<InferRpcRequestType<Method>>().toEqualTypeOf<Input>();
+    expectTypeOf<InferRpcRequestType<Method, "query">>().toEqualTypeOf<{ page: string }>();
+    expectTypeOf<InferRpcRequestType<Method, "json">>().toEqualTypeOf<{ name: string }>();
+    expectTypeOf<InferRpcRequestType<Method, "formData">>().toBeNever();
+    expectTypeOf<InferRpcRequestType<Method, "headers" | "cookies">>().toEqualTypeOf<
+      { version: string } | { session: string }
+    >();
+  });
+
+  it("unwraps optional inputs and accepts query options directly", () => {
+    type Method = (input?: {
+      body?: { formData?: FormData };
+      requestHeaders?: { cookies?: { session: string } };
+    }) => Promise<Response>;
+
+    expectTypeOf<InferRpcRequestType<Method, "formData">>().toEqualTypeOf<FormData>();
+    expectTypeOf<InferRpcRequestType<Method, "cookies">>().toEqualTypeOf<{ session: string }>();
+    expectTypeOf<InferRpcRequestType<{ query?: { q: string } }, "query">>().toEqualTypeOf<{
+      q: string;
+    }>();
+  });
+});
+
 describe("response payload types", () => {
+  it("uses literal ok flags to narrow responses without RPC metadata", () => {
+    type Success = { ok: true; json: () => Promise<"done"> };
+    type Failure = { ok: false; json: () => Promise<"failed"> };
+    type Method = () => Promise<Success | Failure>;
+
+    expectTypeOf<InferRpcResponseType<Method>>().toEqualTypeOf<"done">();
+    expectTypeOf<InferRpcResponseType<Method, "error">>().toEqualTypeOf<"failed">();
+  });
+
   type NotFoundResponse = TypedNextResponse<
     { error: { code: "NOT_FOUND"; message: string } },
     404,

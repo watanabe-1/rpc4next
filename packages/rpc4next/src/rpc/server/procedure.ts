@@ -16,6 +16,8 @@ import {
 import { createNextRoute as adaptProcedureToNextRoute, type NextRouteExports } from "./next-route";
 import type { ProcedureOnError, ProcedureOnErrorResult } from "./on-error";
 import type {
+  AnyProcedureOnError,
+  AnyProcedureValidationErrorHandler,
   ExtractProcedureSharedPageOnError,
   ExtractProcedureSharedPageOnValidationError,
   ExtractProcedureSharedRouteOnError,
@@ -28,6 +30,7 @@ import type {
   ProcedureSharedRouteDefaults,
   ProcedureSharedDefaults,
 } from "./procedure-adapter-types";
+import type { MergeProcedureMiddlewareContext } from "./procedure-context-types";
 import {
   withProcedureInputContract,
   withProcedureMeta,
@@ -53,18 +56,6 @@ import type { ValidationSchema } from "./route-types";
 import type { InferSchemaInput, InferSchemaOutput } from "./schema-inference";
 import type { StandardSchemaV1 } from "./standard-schema";
 import type { Params, Query, ResponseHelpers } from "./types";
-
-// oxlint-disable-next-line typescript/no-explicit-any -- Procedure error handlers must preserve user-defined error catalog variance.
-type AnyProcedureOnError<TErrorCatalog extends RpcErrorCatalog = any> = ProcedureOnError<
-  // oxlint-disable-next-line typescript/no-explicit-any -- Procedure callbacks intentionally accept any user result type.
-  any,
-  TErrorCatalog
->;
-
-// oxlint-disable-next-line typescript/no-explicit-any -- Validation hooks accept arbitrary target/value/result combinations from user schemas.
-type AnyProcedureValidationErrorHandler<TErrorCatalog extends RpcErrorCatalog = any> =
-  // oxlint-disable-next-line typescript/no-explicit-any -- Validation hooks intentionally accept arbitrary user schema shapes.
-  ProcedureValidationErrorHandler<any, any, any, TErrorCatalog>;
 
 /** Procedure adapter surface currently available to a builder. */
 export type ProcedureAdapterMode = "neutral" | "route" | "page";
@@ -103,315 +94,7 @@ type ExtractProcedureRouteBinding<TDefinition extends ProcedureDefinition> =
     ? TRoute
     : undefined;
 
-/** Named context intersection retained in inferred procedure declarations. */
-export type ProcedureContextAddition<
-  TContext extends object,
-  TExtension extends object,
-> = TContext & TExtension;
-
-/** Context before or after an optional middleware extension, kept named in declarations. */
-export type ProcedureContextUpdate<TContext extends object, TExtension extends object> =
-  | TContext
-  | MergeProcedureContext<TContext, TExtension>;
-
-type RequiredProcedureContextProperties<TContext extends object> = {
-  [TKey in keyof TContext as {} extends Pick<TContext, TKey> ? never : TKey]: TContext[TKey];
-};
-
-type MaterializeProcedureContext<TContext extends object> = {
-  [TKey in keyof TContext]: TContext[TKey];
-};
-
-type ProcedureContextKeyName<TKey extends PropertyKey> = TKey extends number
-  ? number extends TKey
-    ? TKey
-    : `${TKey}`
-  : TKey;
-
-type ProcedureContextNumericKey<TKey extends PropertyKey> = TKey extends number
-  ? TKey
-  : TKey extends "NaN" | "Infinity" | "-Infinity"
-    ? number
-    : TKey extends string
-      ? TKey extends `${infer TNumber extends number}`
-        ? `${TNumber}` extends TKey
-          ? TNumber
-          : {} extends Record<TKey, unknown>
-            ? number
-            : never
-        : {} extends Record<TKey, unknown>
-          ? [TKey & `${number}`] extends [never]
-            ? never
-            : number
-          : never
-      : never;
-
-type NormalizedProcedureContextKeysOverlap<
-  TLeft extends PropertyKey,
-  TRight extends PropertyKey,
-> = [TLeft & TRight] extends [never]
-  ? string extends TLeft
-    ? [Extract<TRight, number>] extends [never]
-      ? false
-      : true
-    : string extends TRight
-      ? [Extract<TLeft, number>] extends [never]
-        ? false
-        : true
-      : number extends TLeft
-        ? [ProcedureContextNumericKey<TRight>] extends [never]
-          ? false
-          : true
-        : number extends TRight
-          ? [ProcedureContextNumericKey<TLeft>] extends [never]
-            ? false
-            : true
-          : false
-  : true;
-
-type ProcedureContextKeysOverlap<
-  TLeft extends PropertyKey,
-  TRight extends PropertyKey,
-> = NormalizedProcedureContextKeysOverlap<
-  ProcedureContextKeyName<TLeft>,
-  ProcedureContextKeyName<TRight>
->;
-
-type MatchingProcedureContextKeys<TContext extends object, TKey extends PropertyKey> = {
-  [TCandidate in keyof TContext]-?: ProcedureContextKeysOverlap<TCandidate, TKey> extends false
-    ? never
-    : TCandidate;
-}[keyof TContext];
-
-type ProcedureContextValueAt<
-  TContext extends object,
-  TKey extends PropertyKey,
-> = TContext extends unknown
-  ? TKey extends keyof TContext
-    ? TContext[TKey]
-    : TContext[MatchingProcedureContextKeys<TContext, TKey>]
-  : never;
-
-type MergeExistingProcedureContext<TContext extends object, TExtension extends object> = {
-  [TKey in keyof TContext]: TKey extends keyof RequiredProcedureContextProperties<TExtension>
-    ? TExtension[TKey & keyof TExtension]
-    : TContext[TKey] | ProcedureContextValueAt<TExtension, TKey>;
-};
-
-type MergeExtensionProcedureContext<TContext extends object, TExtension extends object> = {
-  [TKey in keyof TExtension]: TKey extends keyof RequiredProcedureContextProperties<TExtension>
-    ? TExtension[TKey]
-    : TExtension[TKey] | ProcedureContextValueAt<TContext, TKey>;
-};
-
-// JavaScript stores numeric property keys using their string identities.
-type NormalizeProcedureContextKeys<TContext extends object> = [
-  Extract<keyof TContext, number>,
-] extends [never]
-  ? TContext
-  : {
-      [
-        TKey in keyof TContext as TKey extends number
-          ? number extends TKey
-            ? TKey
-            : `${TKey}`
-          : TKey
-      ]: TContext[TKey];
-    };
-
-type MergeProcedureContextMembers<TContext extends object, TExtension extends object> =
-  ProcedureContextKeysOverlap<keyof TContext, keyof TExtension> extends false
-    ? ProcedureContextAddition<TContext, TExtension>
-    : [Exclude<keyof TContext, keyof RequiredProcedureContextProperties<TExtension>>] extends [
-          never,
-        ]
-      ? TExtension
-      : MaterializeProcedureContext<
-          MergeExistingProcedureContext<TContext, TExtension> &
-            MergeExtensionProcedureContext<TContext, TExtension>
-        >;
-
-// Distribute over both contexts to retain discriminated unions across later `.use()` calls.
-type MergeProcedureContext<
-  TContext extends object,
-  TExtension extends object,
-> = TContext extends unknown
-  ? TExtension extends unknown
-    ? MergeProcedureContextMembers<
-        NormalizeProcedureContextKeys<TContext>,
-        NormalizeProcedureContextKeys<TExtension>
-      >
-    : never
-  : never;
-
-type ProcedureContinuingExtension<TResult> = TResult extends Response
-  ? never
-  : TResult extends object
-    ? [Extract<keyof RequiredProcedureContextProperties<TResult>, keyof ProcedureResult>] extends [
-        never,
-      ]
-      ? TResult extends { ctx: infer TExtension extends object }
-        ? TExtension
-        : "ctx" extends keyof TResult
-          ? Record<never, never> | Extract<TResult["ctx"], object>
-          : Record<never, never>
-      : never
-    : Record<never, never>;
-
-type ProcedureContinuingContext<TContext extends object, TResult> = TResult extends Response
-  ? never
-  : TResult extends object
-    ? [Extract<keyof RequiredProcedureContextProperties<TResult>, keyof ProcedureResult>] extends [
-        never,
-      ]
-      ? TResult extends { ctx: infer TExtension extends object }
-        ? MergeProcedureContext<TContext, TExtension>
-        : "ctx" extends keyof TResult
-          ? TContext | MergeProcedureContext<TContext, Extract<TResult["ctx"], object>>
-          : TContext
-      : never
-    : TContext;
-
-type EmptyProcedureContextExtension<TExtension> = TExtension extends object
-  ? [keyof TExtension] extends [never]
-    ? true
-    : never
-  : never;
-
-type NonEmptyProcedureContextExtension<TExtension> = TExtension extends object
-  ? [keyof TExtension] extends [never]
-    ? never
-    : TExtension
-  : never;
-
-type ProcedureContextKeyIsUnion<TKey, TWhole = TKey> = TKey extends TWhole
-  ? [TWhole] extends [TKey]
-    ? false
-    : true
-  : never;
-
-type SingleProcedureExtensionKey<
-  TExtension,
-  TKey extends PropertyKey = ProcedureContextKeys<TExtension>,
-> = [TKey] extends [never]
-  ? never
-  : {} extends Record<TKey, unknown>
-    ? never
-    : true extends ProcedureContextKeyIsUnion<TKey>
-      ? never
-      : TKey;
-
-type MergeProcedureFieldValues<TExisting, TValue> =
-  | TExisting
-  | (TValue extends unknown
-      ? [MatchingProcedureValue<TExisting, TValue>] extends [never]
-        ? TValue
-        : never
-      : never);
-
-type FoldProcedureContextField<TContext extends object, TKey extends keyof TContext, TValue> = {
-  [TProperty in keyof TContext]: TProperty extends TKey
-    ? MergeProcedureFieldValues<TContext[TProperty], TValue>
-    : {} extends Record<TProperty, unknown>
-      ? ProcedureContextKeysOverlap<TProperty, TKey> extends false
-        ? TContext[TProperty]
-        : MergeProcedureFieldValues<TContext[TProperty], TValue>
-      : TContext[TProperty];
-};
-
-// Factor single-key updates within each original variant, preserving other correlations.
-type ProcedureRetainedContext<
-  TContext extends object,
-  TExtension extends object,
-  TKey extends PropertyKey = SingleProcedureExtensionKey<TExtension>,
-> = [TKey] extends [never]
-  ? ProcedureContextUpdate<TContext, TExtension>
-  : TContext extends unknown
-    ? TKey extends keyof RequiredProcedureContextProperties<NormalizeProcedureContextKeys<TContext>>
-      ? FoldProcedureContextField<
-          NormalizeProcedureContextKeys<TContext>,
-          TKey & keyof NormalizeProcedureContextKeys<TContext>,
-          ProcedureContextValueAt<TExtension, TKey>
-        >
-      : ProcedureContextUpdate<TContext, TExtension>
-    : never;
-
-type ProcedureUpdatedContext<TContext extends object, TResult> = [
-  EmptyProcedureContextExtension<ProcedureContinuingExtension<TResult>>,
-] extends [never]
-  ? ProcedureContinuingContext<TContext, TResult>
-  : ProcedureRetainedContext<
-      TContext,
-      NonEmptyProcedureContextExtension<ProcedureContinuingExtension<TResult>>
-    >;
-
-type ProcedureContextTypesEqual<TLeft, TRight> =
-  (<T>() => T extends TLeft ? 1 : 2) extends <T>() => T extends TRight ? 1 : 2 ? true : false;
-
-type MatchingProcedureValue<TExisting, TValue> = TExisting extends unknown
-  ? ProcedureContextTypesEqual<TExisting, TValue> extends true
-    ? true
-    : never
-  : never;
-
-type MatchingProcedureContextValue<
-  TContext extends object,
-  TKey extends PropertyKey,
-  TValue,
-> = TContext extends unknown
-  ? MatchingProcedureValue<ProcedureContextValueAt<TContext, TKey>, TValue>
-  : never;
-
-type NewProcedureContextValue<
-  TContext extends object,
-  TKey extends PropertyKey,
-  TValue,
-> = TValue extends unknown
-  ? [MatchingProcedureContextValue<TContext, TKey, TValue>] extends [never]
-    ? true
-    : never
-  : never;
-
-// A genuinely new value cannot reuse the old context; avoid comparing whole unions.
-type NovelProcedureContextKeys<TContext extends object, TExtension> = TExtension extends object
-  ? {
-      [TKey in keyof TExtension]-?: [
-        NewProcedureContextValue<TContext, TKey, TExtension[TKey]>,
-      ] extends [never]
-        ? never
-        : TKey;
-    }[keyof TExtension]
-  : never;
-
-// Reuse identical contexts so repeated conditional updates do not grow equivalent unions.
-type ReuseProcedureContext<TContext extends object, TNextContext extends object> =
-  ProcedureContextTypesEqual<TContext, TNextContext> extends true ? TContext : TNextContext;
-
-type ProcedureContextKeys<TContext> = TContext extends object
-  ? keyof NormalizeProcedureContextKeys<TContext>
-  : never;
-
-type ProcedureMiddlewareContextKeys<TResult> = TResult extends { ctx?: infer TExtension }
-  ? ProcedureContextKeys<TExtension>
-  : never;
-
-// Collect callback unions before deciding whether every result terminates execution.
-type MergeProcedureMiddlewareContext<TContext extends object, TMiddleware> = [TMiddleware] extends [
-  (...args: never[]) => infer TResult,
-]
-  ? [ProcedureContinuingContext<TContext, Awaited<TResult>>] extends [never]
-    ? TContext
-    : ProcedureContextKeysOverlap<
-          ProcedureContextKeys<TContext>,
-          ProcedureMiddlewareContextKeys<Awaited<TResult>>
-        > extends false
-      ? ProcedureContextAddition<TContext, ProcedureContinuingExtension<Awaited<TResult>>>
-      : [
-            NovelProcedureContextKeys<TContext, ProcedureContinuingExtension<Awaited<TResult>>>,
-          ] extends [never]
-        ? ReuseProcedureContext<TContext, ProcedureUpdatedContext<TContext, Awaited<TResult>>>
-        : ProcedureUpdatedContext<TContext, Awaited<TResult>>
-  : TContext;
+export type { ProcedureContextAddition, ProcedureContextUpdate } from "./procedure-context-types";
 
 type ExtractProcedureMiddlewareTerminalResult<TMiddleware> = TMiddleware extends (
   ...args: never[]
@@ -975,6 +658,8 @@ type ProcedureNextRouteMethod<
   >;
 };
 
+type RouteMethod = Exclude<HttpMethod, "OPTIONS">;
+
 type ProcedureRouteTerminalMethods<
   TDefinition extends ProcedureDefinition,
   TContext extends object,
@@ -984,7 +669,7 @@ type ProcedureRouteTerminalMethods<
   TErrorCatalog extends RpcErrorCatalog,
   TMiddlewareTerminalResult,
 > = {
-  get: ProcedureNextRouteMethod<
+  [TMethod in RouteMethod as Lowercase<TMethod>]: ProcedureNextRouteMethod<
     TDefinition,
     TContext,
     TOutput,
@@ -992,57 +677,7 @@ type ProcedureRouteTerminalMethods<
     TDefaults,
     TErrorCatalog,
     TMiddlewareTerminalResult,
-    "GET"
-  >;
-  post: ProcedureNextRouteMethod<
-    TDefinition,
-    TContext,
-    TOutput,
-    THandler,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    "POST"
-  >;
-  put: ProcedureNextRouteMethod<
-    TDefinition,
-    TContext,
-    TOutput,
-    THandler,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    "PUT"
-  >;
-  patch: ProcedureNextRouteMethod<
-    TDefinition,
-    TContext,
-    TOutput,
-    THandler,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    "PATCH"
-  >;
-  delete: ProcedureNextRouteMethod<
-    TDefinition,
-    TContext,
-    TOutput,
-    THandler,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    "DELETE"
-  >;
-  head: ProcedureNextRouteMethod<
-    TDefinition,
-    TContext,
-    TOutput,
-    THandler,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    "HEAD"
+    TMethod
   >;
 };
 
@@ -1322,28 +957,12 @@ type IsProcedurePageInputAndResultCompatible<
 
 type UnavailableProcedureRouteTerminalKeys<TDefinition extends ProcedureDefinition, TDefaults> =
   ExtractProcedureAdapterMode<TDefaults> extends "page"
-    ? keyof ProcedureRouteTerminalMethods<
-        EmptyProcedureDefinition,
-        Record<never, never>,
-        unknown,
-        ProcedureHandler,
-        undefined,
-        DefaultRpcErrorCatalog,
-        never
-      >
+    ? Lowercase<RouteMethod>
     : HasProcedureRoute<TDefinition> extends true
       ? HasProcedureBodyInput<TDefinition> extends true
         ? "get" | "head"
         : never
-      : keyof ProcedureRouteTerminalMethods<
-          EmptyProcedureDefinition,
-          Record<never, never>,
-          unknown,
-          ProcedureHandler,
-          undefined,
-          DefaultRpcErrorCatalog,
-          never
-        >;
+      : Lowercase<RouteMethod>;
 
 type UnavailableProcedureTerminalKeys<
   TDefinition extends ProcedureDefinition,
@@ -1389,16 +1008,13 @@ type UsedProcedureBuilderMethodKeys<
       : "page")
   | (HasProcedureRoute<TDefinition> extends true ? "forRoute" : never)
   | (HasProcedureOutput<TDefinition> extends true ? "output" : never)
-  | (HasProcedureInputContractTarget<TDefinition, "params"> extends true ? "params" : never)
-  | (HasProcedureInputContractTarget<TDefinition, "query"> extends true ? "query" : never)
-  | (HasProcedureInputContractTarget<TDefinition, "headers"> extends true ? "headers" : never)
-  | (HasProcedureInputContractTarget<TDefinition, "cookies"> extends true ? "cookies" : never)
-  | (HasProcedureInputContractTarget<TDefinition, "json"> extends true
-      ? "json" | "formData"
-      : never)
-  | (HasProcedureInputContractTarget<TDefinition, "formData"> extends true
-      ? "json" | "formData"
-      : never);
+  | {
+      [K in ProcedureInputTarget]: HasProcedureInputContractTarget<TDefinition, K> extends true
+        ? K extends "json" | "formData"
+          ? "json" | "formData"
+          : K
+        : never;
+    }[ProcedureInputTarget];
 
 /** Chainable builder used to declare procedure input, output, middleware, and terminal adapters. */
 export type ProcedureBuilder<
@@ -1433,6 +1049,58 @@ export type BareProcedureBuilder = ProcedureBuilder<
   false
 >;
 
+type ProcedureInputSchemas<
+  TDefinition extends ProcedureDefinition,
+  TSchema extends StandardSchemaV1,
+> = {
+  /** Validates dynamic route params before middleware and handlers run. */
+  params: BoundRouteParamsSchemaArg<TDefinition, TSchema>;
+  /** Validates URL query/search params before middleware and handlers run. */
+  query: TSchema;
+  /** Validates a JSON request body. Not available for `GET`, `HEAD`, or page procedures. */
+  json: BodyContractSchemaArg<TDefinition, "json", TSchema>;
+  /** Validates a multipart or urlencoded `FormData` body. */
+  formData: BodyContractSchemaArg<TDefinition, "formData", TSchema>;
+  /** Validates selected request headers. */
+  headers: TSchema;
+  /** Validates request cookies parsed from the `Cookie` header. */
+  cookies: TSchema;
+};
+
+type ProcedureInputMethods<
+  TDefinition extends ProcedureDefinition = EmptyProcedureDefinition,
+  TContext extends object = Record<never, never>,
+  TDefaults = undefined,
+  TErrorCatalog extends RpcErrorCatalog = DefaultRpcErrorCatalog,
+  TMiddlewareTerminalResult = never,
+  THasMiddleware extends boolean = false,
+  TAllowPresetMethods extends boolean = true,
+> = {
+  [TTarget in keyof ProcedureInputSchemas<TDefinition, StandardSchemaV1>]: {
+    validate<
+      TSchema extends StandardSchemaV1,
+      TResult extends BuilderInputValidationErrorResult<TDefaults> = NoValidationErrorHook,
+    >(
+      schema: ProcedureInputSchemas<TDefinition, TSchema>[TTarget],
+      options?: BuilderInputOptions<
+        TDefaults,
+        TTarget,
+        InferSchemaInput<TSchema>,
+        TResult,
+        TErrorCatalog
+      >,
+    ): ProcedureBuilder<
+      ExtendProcedureInputDefinition<TDefinition, TTarget, TSchema, TResult, TDefaults>,
+      TContext,
+      TDefaults,
+      TErrorCatalog,
+      TMiddlewareTerminalResult,
+      THasMiddleware,
+      TAllowPresetMethods
+    >;
+  }["validate"];
+};
+
 interface ProcedureBuilderMethods<
   TDefinition extends ProcedureDefinition = EmptyProcedureDefinition,
   TContext extends object = Record<never, never>,
@@ -1441,6 +1109,14 @@ interface ProcedureBuilderMethods<
   TMiddlewareTerminalResult = never,
   THasMiddleware extends boolean = false,
   TAllowPresetMethods extends boolean = true,
+> extends ProcedureInputMethods<
+  TDefinition,
+  TContext,
+  TDefaults,
+  TErrorCatalog,
+  TMiddlewareTerminalResult,
+  THasMiddleware,
+  TAllowPresetMethods
 > {
   /** Declares or overrides the error catalog before other builder configuration. */
   errors<const TNextErrorCatalog extends RpcErrorCatalog>(
@@ -1490,186 +1166,6 @@ interface ProcedureBuilderMethods<
       {
         route: ProcedureRouteBinding<TRouteContract["pathname"], TRouteContract["params"]>;
       }
-    >,
-    TContext,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    THasMiddleware,
-    TAllowPresetMethods
-  >;
-
-  /** Validates dynamic route params before middleware and handlers run. */
-  params<
-    TSchema extends StandardSchemaV1,
-    TOnValidationErrorResult extends BuilderInputValidationErrorResult<TDefaults> =
-      NoValidationErrorHook,
-  >(
-    schema: BoundRouteParamsSchemaArg<TDefinition, TSchema>,
-    options?: BuilderInputOptions<
-      TDefaults,
-      "params",
-      InferSchemaInput<TSchema>,
-      TOnValidationErrorResult,
-      TErrorCatalog
-    >,
-  ): ProcedureBuilder<
-    ExtendProcedureInputDefinition<
-      TDefinition,
-      "params",
-      TSchema,
-      TOnValidationErrorResult,
-      TDefaults
-    >,
-    TContext,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    THasMiddleware,
-    TAllowPresetMethods
-  >;
-
-  /** Validates URL query/search params before middleware and handlers run. */
-  query<
-    TSchema extends StandardSchemaV1,
-    TOnValidationErrorResult extends BuilderInputValidationErrorResult<TDefaults> =
-      NoValidationErrorHook,
-  >(
-    schema: TSchema,
-    options?: BuilderInputOptions<
-      TDefaults,
-      "query",
-      InferSchemaInput<TSchema>,
-      TOnValidationErrorResult,
-      TErrorCatalog
-    >,
-  ): ProcedureBuilder<
-    ExtendProcedureInputDefinition<
-      TDefinition,
-      "query",
-      TSchema,
-      TOnValidationErrorResult,
-      TDefaults
-    >,
-    TContext,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    THasMiddleware,
-    TAllowPresetMethods
-  >;
-
-  /** Validates a JSON request body. Not available for `GET`, `HEAD`, or page procedures. */
-  json<
-    TSchema extends StandardSchemaV1,
-    TOnValidationErrorResult extends BuilderInputValidationErrorResult<TDefaults> =
-      NoValidationErrorHook,
-  >(
-    schema: BodyContractSchemaArg<TDefinition, "json", TSchema>,
-    options?: BuilderInputOptions<
-      TDefaults,
-      "json",
-      InferSchemaInput<TSchema>,
-      TOnValidationErrorResult,
-      TErrorCatalog
-    >,
-  ): ProcedureBuilder<
-    ExtendProcedureInputDefinition<
-      TDefinition,
-      "json",
-      TSchema,
-      TOnValidationErrorResult,
-      TDefaults
-    >,
-    TContext,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    THasMiddleware,
-    TAllowPresetMethods
-  >;
-
-  /** Validates a multipart or urlencoded `FormData` body. */
-  formData<
-    TSchema extends StandardSchemaV1,
-    TOnValidationErrorResult extends BuilderInputValidationErrorResult<TDefaults> =
-      NoValidationErrorHook,
-  >(
-    schema: BodyContractSchemaArg<TDefinition, "formData", TSchema>,
-    options?: BuilderInputOptions<
-      TDefaults,
-      "formData",
-      InferSchemaInput<TSchema>,
-      TOnValidationErrorResult,
-      TErrorCatalog
-    >,
-  ): ProcedureBuilder<
-    ExtendProcedureInputDefinition<
-      TDefinition,
-      "formData",
-      TSchema,
-      TOnValidationErrorResult,
-      TDefaults
-    >,
-    TContext,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    THasMiddleware,
-    TAllowPresetMethods
-  >;
-
-  /** Validates selected request headers. */
-  headers<
-    TSchema extends StandardSchemaV1,
-    TOnValidationErrorResult extends BuilderInputValidationErrorResult<TDefaults> =
-      NoValidationErrorHook,
-  >(
-    schema: TSchema,
-    options?: BuilderInputOptions<
-      TDefaults,
-      "headers",
-      InferSchemaInput<TSchema>,
-      TOnValidationErrorResult,
-      TErrorCatalog
-    >,
-  ): ProcedureBuilder<
-    ExtendProcedureInputDefinition<
-      TDefinition,
-      "headers",
-      TSchema,
-      TOnValidationErrorResult,
-      TDefaults
-    >,
-    TContext,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    THasMiddleware,
-    TAllowPresetMethods
-  >;
-
-  /** Validates request cookies parsed from the `Cookie` header. */
-  cookies<
-    TSchema extends StandardSchemaV1,
-    TOnValidationErrorResult extends BuilderInputValidationErrorResult<TDefaults> =
-      NoValidationErrorHook,
-  >(
-    schema: TSchema,
-    options?: BuilderInputOptions<
-      TDefaults,
-      "cookies",
-      InferSchemaInput<TSchema>,
-      TOnValidationErrorResult,
-      TErrorCatalog
-    >,
-  ): ProcedureBuilder<
-    ExtendProcedureInputDefinition<
-      TDefinition,
-      "cookies",
-      TSchema,
-      TOnValidationErrorResult,
-      TDefaults
     >,
     TContext,
     TDefaults,
@@ -1790,59 +1286,61 @@ const createProcedureBuilder = <
     definition.input !== undefined ||
     definition.output !== undefined;
 
-  const withInputContract = <
-    TTarget extends ProcedureInputTarget,
-    TSchema extends StandardSchemaV1,
-    TOnValidationErrorResult extends BuilderInputValidationErrorResult<TDefaults> =
-      NoValidationErrorHook,
-  >(
-    target: TTarget,
-    schema: TSchema,
-    options?: BuilderInputOptions<
-      TDefaults,
-      TTarget,
-      InferSchemaInput<TSchema>,
-      TOnValidationErrorResult,
-      TErrorCatalog
-    >,
-  ): ProcedureBuilder<
-    ExtendProcedureInputDefinition<
-      TDefinition,
-      TTarget,
-      TSchema,
-      TOnValidationErrorResult,
-      TDefaults
-    >,
-    TContext,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    THasMiddleware,
-    TAllowPresetMethods
-  > => {
-    return createProcedureBuilder(
-      withProcedureStep(
-        withProcedureInputContract(
-          definition,
-          target,
-          schema,
-          isPageInputOptions(defaults, options) ? undefined : options,
-          isPageInputOptions(defaults, options) ? options : undefined,
-        ),
-        { target },
-      ) as unknown as ExtendProcedureInputDefinition<
+  const inputMethod =
+    <TTarget extends ProcedureInputTarget>(target: TTarget) =>
+    <
+      TSchema extends StandardSchemaV1,
+      TOnValidationErrorResult extends BuilderInputValidationErrorResult<TDefaults> =
+        NoValidationErrorHook,
+    >(
+      schema: TSchema,
+      options?: BuilderInputOptions<
+        TDefaults,
+        TTarget,
+        InferSchemaInput<TSchema>,
+        TOnValidationErrorResult,
+        TErrorCatalog
+      >,
+    ): ProcedureBuilder<
+      ExtendProcedureInputDefinition<
         TDefinition,
         TTarget,
         TSchema,
         TOnValidationErrorResult,
         TDefaults
       >,
-      middlewares,
-      defaults,
-      resolvedErrorCatalog,
-      hasMiddleware,
-    );
-  };
+      TContext,
+      TDefaults,
+      TErrorCatalog,
+      TMiddlewareTerminalResult,
+      THasMiddleware,
+      TAllowPresetMethods
+    > => {
+      const pageOptions = isPageInputOptions(defaults, options);
+
+      return createProcedureBuilder(
+        withProcedureStep(
+          withProcedureInputContract(
+            definition,
+            target,
+            schema,
+            pageOptions ? undefined : options,
+            pageOptions ? options : undefined,
+          ),
+          { target },
+        ) as unknown as ExtendProcedureInputDefinition<
+          TDefinition,
+          TTarget,
+          TSchema,
+          TOnValidationErrorResult,
+          TDefaults
+        >,
+        middlewares,
+        defaults,
+        resolvedErrorCatalog,
+        hasMiddleware,
+      );
+    };
 
   const withErrors = <const TNextErrorCatalog extends RpcErrorCatalog>(
     nextErrorCatalog: TNextErrorCatalog,
@@ -1937,192 +1435,6 @@ const createProcedureBuilder = <
     );
   };
 
-  const withParams = <
-    TSchema extends StandardSchemaV1,
-    TOnValidationErrorResult extends BuilderInputValidationErrorResult<TDefaults> =
-      NoValidationErrorHook,
-  >(
-    schema: BoundRouteParamsSchemaArg<TDefinition, TSchema>,
-    options?: BuilderInputOptions<
-      TDefaults,
-      "params",
-      InferSchemaInput<TSchema>,
-      TOnValidationErrorResult,
-      TErrorCatalog
-    >,
-  ): ProcedureBuilder<
-    ExtendProcedureInputDefinition<
-      TDefinition,
-      "params",
-      TSchema,
-      TOnValidationErrorResult,
-      TDefaults
-    >,
-    TContext,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    THasMiddleware,
-    TAllowPresetMethods
-  > => {
-    return withInputContract("params", schema as TSchema, options);
-  };
-
-  const withQuery = <
-    TSchema extends StandardSchemaV1,
-    TOnValidationErrorResult extends BuilderInputValidationErrorResult<TDefaults> =
-      NoValidationErrorHook,
-  >(
-    schema: TSchema,
-    options?: BuilderInputOptions<
-      TDefaults,
-      "query",
-      InferSchemaInput<TSchema>,
-      TOnValidationErrorResult,
-      TErrorCatalog
-    >,
-  ): ProcedureBuilder<
-    ExtendProcedureInputDefinition<
-      TDefinition,
-      "query",
-      TSchema,
-      TOnValidationErrorResult,
-      TDefaults
-    >,
-    TContext,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    THasMiddleware,
-    TAllowPresetMethods
-  > => {
-    return withInputContract("query", schema as TSchema, options);
-  };
-
-  const withJson = <
-    TSchema extends StandardSchemaV1,
-    TOnValidationErrorResult extends BuilderInputValidationErrorResult<TDefaults> =
-      NoValidationErrorHook,
-  >(
-    schema: BodyContractSchemaArg<TDefinition, "json", TSchema>,
-    options?: BuilderInputOptions<
-      TDefaults,
-      "json",
-      InferSchemaInput<TSchema>,
-      TOnValidationErrorResult,
-      TErrorCatalog
-    >,
-  ): ProcedureBuilder<
-    ExtendProcedureInputDefinition<
-      TDefinition,
-      "json",
-      TSchema,
-      TOnValidationErrorResult,
-      TDefaults
-    >,
-    TContext,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    THasMiddleware,
-    TAllowPresetMethods
-  > => {
-    return withInputContract("json", schema as TSchema, options);
-  };
-
-  const withFormData = <
-    TSchema extends StandardSchemaV1,
-    TOnValidationErrorResult extends BuilderInputValidationErrorResult<TDefaults> =
-      NoValidationErrorHook,
-  >(
-    schema: BodyContractSchemaArg<TDefinition, "formData", TSchema>,
-    options?: BuilderInputOptions<
-      TDefaults,
-      "formData",
-      InferSchemaInput<TSchema>,
-      TOnValidationErrorResult,
-      TErrorCatalog
-    >,
-  ): ProcedureBuilder<
-    ExtendProcedureInputDefinition<
-      TDefinition,
-      "formData",
-      TSchema,
-      TOnValidationErrorResult,
-      TDefaults
-    >,
-    TContext,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    THasMiddleware,
-    TAllowPresetMethods
-  > => {
-    return withInputContract("formData", schema as TSchema, options);
-  };
-
-  const withHeaders = <
-    TSchema extends StandardSchemaV1,
-    TOnValidationErrorResult extends BuilderInputValidationErrorResult<TDefaults> =
-      NoValidationErrorHook,
-  >(
-    schema: TSchema,
-    options?: BuilderInputOptions<
-      TDefaults,
-      "headers",
-      InferSchemaInput<TSchema>,
-      TOnValidationErrorResult,
-      TErrorCatalog
-    >,
-  ): ProcedureBuilder<
-    ExtendProcedureInputDefinition<
-      TDefinition,
-      "headers",
-      TSchema,
-      TOnValidationErrorResult,
-      TDefaults
-    >,
-    TContext,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    THasMiddleware,
-    TAllowPresetMethods
-  > => {
-    return withInputContract("headers", schema as TSchema, options);
-  };
-
-  const withCookies = <
-    TSchema extends StandardSchemaV1,
-    TOnValidationErrorResult extends BuilderInputValidationErrorResult<TDefaults> =
-      NoValidationErrorHook,
-  >(
-    schema: TSchema,
-    options?: BuilderInputOptions<
-      TDefaults,
-      "cookies",
-      InferSchemaInput<TSchema>,
-      TOnValidationErrorResult,
-      TErrorCatalog
-    >,
-  ): ProcedureBuilder<
-    ExtendProcedureInputDefinition<
-      TDefinition,
-      "cookies",
-      TSchema,
-      TOnValidationErrorResult,
-      TDefaults
-    >,
-    TContext,
-    TDefaults,
-    TErrorCatalog,
-    TMiddlewareTerminalResult,
-    THasMiddleware,
-    TAllowPresetMethods
-  > => {
-    return withInputContract("cookies", schema as TSchema, options);
-  };
-
   const withOutput = <TSchema extends StandardSchemaV1>(
     schema: TSchema,
   ): ProcedureBuilder<
@@ -2188,56 +1500,19 @@ const createProcedureBuilder = <
     >;
   };
 
-  const resolveRouteDefaults = (options: unknown) => {
-    if (!defaults || typeof defaults !== "object") {
-      return options;
-    }
+  const resolveDefaults = (mode: "route" | "page", options: unknown) => {
+    if (!defaults || typeof defaults !== "object" || !(mode in defaults)) return options;
+    const shared = (defaults as Partial<ProcedureSharedDefaults>)[mode];
+    if (!shared) return options;
 
-    const hasOptionOnError =
-      options !== null && typeof options === "object" && "onError" in options;
-    const hasOptionOnValidationError =
-      options !== null && typeof options === "object" && "onValidationError" in options;
-
-    if ("route" in defaults && defaults.route) {
-      const routeDefaults = defaults as ProcedureSharedDefaults;
-
-      return {
-        ...(options as object),
-        onError: hasOptionOnError
-          ? (options as { onError: ProcedureOnError }).onError
-          : routeDefaults.route?.onError,
-        onValidationError: hasOptionOnValidationError
-          ? (options as { onValidationError: ProcedureValidationErrorHandler }).onValidationError
-          : routeDefaults.route?.onValidationError,
-      };
-    }
-
-    return options;
-  };
-
-  const resolvePageDefaults = (options: unknown) => {
-    if (
-      !defaults ||
-      typeof defaults !== "object" ||
-      !("page" in defaults) ||
-      !(defaults as ProcedureSharedDefaults).page
-    ) {
-      return options;
-    }
-
-    const pageDefaults = defaults as ProcedureSharedDefaults;
-    const hasOptionOnValidationError =
-      options && typeof options === "object" && "onValidationError" in options;
+    // An explicit undefined disables the corresponding default hook.
+    const overrides = options && typeof options === "object" ? options : {};
 
     return {
       ...(options as object),
-      onError:
-        options && typeof options === "object" && "onError" in options
-          ? (options as { onError: ProcedurePageOnError }).onError
-          : pageDefaults.page?.onError,
-      onValidationError: hasOptionOnValidationError
-        ? (options as { onValidationError: ProcedurePageOnValidationError }).onValidationError
-        : pageDefaults.page?.onValidationError,
+      onError: "onError" in overrides ? overrides.onError : shared.onError,
+      onValidationError:
+        "onValidationError" in overrides ? overrides.onValidationError : shared.onValidationError,
     };
   };
 
@@ -2253,7 +1528,7 @@ const createProcedureBuilder = <
       return adaptProcedureToNextPage(
         pageProcedure as never,
         render as never,
-        resolvePageDefaults(options ?? {}) as never,
+        resolveDefaults("page", options ?? {}) as never,
       );
     }) as unknown as ProcedureBuilderNextPageMethod<
       TDefinition,
@@ -2268,111 +1543,49 @@ const createProcedureBuilder = <
     defaults: withDefaults,
     meta: withMeta,
     forRoute: withRoute,
-    params: withParams,
-    query: withQuery,
-    json: withJson,
-    formData: withFormData,
-    headers: withHeaders,
-    cookies: withCookies,
+    params: inputMethod("params"),
+    query: inputMethod("query"),
+    json: inputMethod("json"),
+    formData: inputMethod("formData"),
+    headers: inputMethod("headers"),
+    cookies: inputMethod("cookies"),
     output: withOutput,
     use: withMiddleware,
     page: createPageTerminal(),
     handle: (...args) => {
+      const routeMethod = <TMethod extends RouteMethod>(method: TMethod) =>
+        ((options: unknown) =>
+          adaptProcedureToNextRoute(
+            handledProcedure as never,
+            resolveDefaults("route", { ...(options as object), method }) as never,
+          )) as unknown as ProcedureNextRouteMethod<
+          TDefinition,
+          TContext,
+          ExtractProcedureOutput<TDefinition>,
+          (typeof args)[0],
+          TDefaults,
+          TErrorCatalog,
+          TMiddlewareTerminalResult,
+          TMethod
+        >;
+
       const handledProcedure = {
         definition,
         errorCatalog: resolvedErrorCatalog,
         middlewares,
         handler: args[0],
         middlewareTerminalResult: undefined as TMiddlewareTerminalResult,
-        get: ((options: unknown) =>
-          adaptProcedureToNextRoute(
-            handledProcedure as never,
-            resolveRouteDefaults({ ...(options as object), method: "GET" }) as never,
-          )) as unknown as ProcedureNextRouteMethod<
-          TDefinition,
-          TContext,
-          ExtractProcedureOutput<TDefinition>,
-          (typeof args)[0],
-          TDefaults,
-          TErrorCatalog,
-          TMiddlewareTerminalResult,
-          "GET"
-        >,
-        post: ((options: unknown) =>
-          adaptProcedureToNextRoute(
-            handledProcedure as never,
-            resolveRouteDefaults({ ...(options as object), method: "POST" }) as never,
-          )) as unknown as ProcedureNextRouteMethod<
-          TDefinition,
-          TContext,
-          ExtractProcedureOutput<TDefinition>,
-          (typeof args)[0],
-          TDefaults,
-          TErrorCatalog,
-          TMiddlewareTerminalResult,
-          "POST"
-        >,
-        put: ((options: unknown) =>
-          adaptProcedureToNextRoute(
-            handledProcedure as never,
-            resolveRouteDefaults({ ...(options as object), method: "PUT" }) as never,
-          )) as unknown as ProcedureNextRouteMethod<
-          TDefinition,
-          TContext,
-          ExtractProcedureOutput<TDefinition>,
-          (typeof args)[0],
-          TDefaults,
-          TErrorCatalog,
-          TMiddlewareTerminalResult,
-          "PUT"
-        >,
-        patch: ((options: unknown) =>
-          adaptProcedureToNextRoute(
-            handledProcedure as never,
-            resolveRouteDefaults({ ...(options as object), method: "PATCH" }) as never,
-          )) as unknown as ProcedureNextRouteMethod<
-          TDefinition,
-          TContext,
-          ExtractProcedureOutput<TDefinition>,
-          (typeof args)[0],
-          TDefaults,
-          TErrorCatalog,
-          TMiddlewareTerminalResult,
-          "PATCH"
-        >,
-        delete: ((options: unknown) =>
-          adaptProcedureToNextRoute(
-            handledProcedure as never,
-            resolveRouteDefaults({ ...(options as object), method: "DELETE" }) as never,
-          )) as unknown as ProcedureNextRouteMethod<
-          TDefinition,
-          TContext,
-          ExtractProcedureOutput<TDefinition>,
-          (typeof args)[0],
-          TDefaults,
-          TErrorCatalog,
-          TMiddlewareTerminalResult,
-          "DELETE"
-        >,
-        head: ((options: unknown) =>
-          adaptProcedureToNextRoute(
-            handledProcedure as never,
-            resolveRouteDefaults({ ...(options as object), method: "HEAD" }) as never,
-          )) as unknown as ProcedureNextRouteMethod<
-          TDefinition,
-          TContext,
-          ExtractProcedureOutput<TDefinition>,
-          (typeof args)[0],
-          TDefaults,
-          TErrorCatalog,
-          TMiddlewareTerminalResult,
-          "HEAD"
-        >,
+        get: routeMethod("GET"),
+        post: routeMethod("POST"),
+        put: routeMethod("PUT"),
+        patch: routeMethod("PATCH"),
+        delete: routeMethod("DELETE"),
+        head: routeMethod("HEAD"),
         page: ((render: unknown, options: unknown) =>
           adaptProcedureToNextPage(
             handledProcedure as never,
             render as never,
-            resolvePageDefaults(options ?? {}) as never,
+            resolveDefaults("page", options ?? {}) as never,
           )) as unknown as ProcedureNextPageMethod<
           TDefinition,
           TContext,

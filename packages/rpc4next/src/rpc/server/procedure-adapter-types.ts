@@ -9,35 +9,26 @@ import type {
   ProcedurePageOnError,
   ProcedurePageOnValidationError,
 } from "./next-page";
+import type { HandledProcedureCarrier } from "./next-procedure";
 import type { NextRouteProcedureOptions } from "./next-route";
 import type { ProcedureOnError, ProcedureOnErrorResult } from "./on-error";
-import type { ProcedureMiddleware } from "./procedure";
 import type {
-  ProcedureDefinition,
   ProcedureInputTarget,
   ProcedureValidationErrorHandler,
   ProcedureValidationErrorHandlerResult,
 } from "./procedure-types";
 
 // oxlint-disable-next-line typescript/no-explicit-any -- Procedure error handlers must preserve user-defined error catalog variance.
-type AnyProcedureOnError<TErrorCatalog extends RpcErrorCatalog = any> = ProcedureOnError<
+export type AnyProcedureOnError<TErrorCatalog extends RpcErrorCatalog = any> = ProcedureOnError<
   // oxlint-disable-next-line typescript/no-explicit-any -- Procedure callbacks intentionally accept any user result type.
   any,
   TErrorCatalog
 >;
 
 // oxlint-disable-next-line typescript/no-explicit-any -- Validation hooks accept arbitrary target/value/result combinations from user schemas.
-type AnyProcedureValidationErrorHandler<TErrorCatalog extends RpcErrorCatalog = any> =
+export type AnyProcedureValidationErrorHandler<TErrorCatalog extends RpcErrorCatalog = any> =
   // oxlint-disable-next-line typescript/no-explicit-any -- Validation hooks intentionally accept arbitrary user schema shapes.
   ProcedureValidationErrorHandler<any, any, any, TErrorCatalog>;
-
-type ProcedureRouteAdapterCarrier = {
-  definition: ProcedureDefinition;
-  errorCatalog?: RpcErrorCatalog;
-  middlewares: readonly ProcedureMiddleware[];
-  handler: (...args: never[]) => unknown;
-  middlewareTerminalResult: unknown;
-};
 
 export type ProcedureSharedRouteDefaults<
   TErrorCatalog extends RpcErrorCatalog = DefaultRpcErrorCatalog,
@@ -152,7 +143,7 @@ type HasProcedurePageDefaults<TDefaults> = TDefaults extends {
   : false;
 
 export type ProcedureNextRouteOptions<
-  TProcedure extends ProcedureRouteAdapterCarrier,
+  TProcedure extends HandledProcedureCarrier,
   TMethod extends HttpMethod,
   TValidateOutput extends boolean,
   TDefaults,
@@ -183,7 +174,7 @@ export type ProcedureNextRouteOptions<
     : NextRouteProcedureOptions<TProcedure, TMethod, TValidateOutput, TOnError, TOnValidationError>;
 
 export type ProcedureNextRouteTerminalOptions<
-  TProcedure extends ProcedureRouteAdapterCarrier,
+  TProcedure extends HandledProcedureCarrier,
   TMethod extends HttpMethod,
   TValidateOutput extends boolean,
   TDefaults,
@@ -202,7 +193,7 @@ export type ProcedureNextRouteTerminalOptions<
 >;
 
 export type ProcedureNextRouteTerminalArgs<
-  TProcedure extends ProcedureRouteAdapterCarrier,
+  TProcedure extends HandledProcedureCarrier,
   TMethod extends HttpMethod,
   TValidateOutput extends boolean,
   TDefaults,

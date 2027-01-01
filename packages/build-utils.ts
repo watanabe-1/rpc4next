@@ -1,4 +1,4 @@
-import type { BuildOptions } from "esbuild";
+import { build, type BuildOptions } from "esbuild";
 import glob from "fast-glob";
 
 export const baseBuildOptions: BuildOptions = {
@@ -8,22 +8,15 @@ export const baseBuildOptions: BuildOptions = {
   minify: true,
 };
 
-export const libraryBuildOptions: BuildOptions = {
-  ...baseBuildOptions,
-  outbase: "src",
-  tsconfig: "tsconfig.build.json",
+export const buildLibrary = async (patterns: string[]) => {
+  const entryPoints = await glob([...patterns, "!src/**/*.test.ts"]);
+
+  await build({
+    ...baseBuildOptions,
+    entryPoints,
+    outbase: "src",
+    tsconfig: "tsconfig.build.json",
+    platform: "neutral",
+    bundle: false,
+  });
 };
-
-export function mergeBuildOptions(
-  overrides: BuildOptions,
-  base: BuildOptions = baseBuildOptions,
-): BuildOptions {
-  return {
-    ...base,
-    ...overrides,
-  };
-}
-
-export async function globEntryPoints(patterns: string[]): Promise<string[]> {
-  return glob(patterns);
-}

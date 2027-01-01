@@ -3,16 +3,32 @@ import type { NextRequest, NextResponse } from "next/server";
 import type { HttpMethod } from "rpc4next-shared";
 
 import type { ContentType } from "../lib/content-type-types";
+import { collectRepeatedValues } from "../lib/entries";
 import type { HttpStatusCode, SuccessfulHttpStatusCode } from "../lib/http-status-code-types";
 import type { JsonParsed } from "../lib/json-types";
 import { searchParamsToObject } from "../lib/search-params";
 import type { DefaultRpcErrorCatalog, RpcErrorCatalog, RpcErrorStatus } from "./error";
+import {
+  applyMiddlewareResult,
+  assertInputSchemas,
+  type ExecutionMiddleware,
+  getOutputSchema,
+  type HandledProcedureCarrier as ProcedureTypeCarrier,
+  type InferProcedureDefinition,
+  type InferProcedureHandlerContext,
+  type InferProcedureHandlerResult,
+  type ProcedureHasInputSchema,
+  type ProcedureIsRouteBound,
+} from "./next-procedure";
 import type { ProcedureOnError, ProcedureOnErrorResult } from "./on-error";
-import type { ProcedureMiddleware, ProcedureMiddlewareResult, ProcedureResult } from "./procedure";
+import type { ProcedureResult } from "./procedure";
+import type {
+  AnyProcedureOnError,
+  AnyProcedureValidationErrorHandler,
+} from "./procedure-adapter-types";
 import { attachProcedureDefinition } from "./procedure-definition";
 import {
   getProcedureSteps,
-  isProcedureResult,
   normalizeProcedureResult,
   withProcedureMethod,
 } from "./procedure-internals";
@@ -21,76 +37,23 @@ import type {
   ProcedureDefinition,
   ProcedureInputContract,
   ProcedureInputTarget,
-  ProcedureValidationErrorHandler,
   ProcedureValidationErrorHandlerResult,
   ProcedureValidationErrorResponseMap,
   WithProcedureDefinition,
 } from "./procedure-types";
+import { cookiesToObject, entriesToNullPrototypeObject } from "./request-values";
 import {
   createResponseHelpers,
   createRouteContext,
   getResponseHelperMetadata,
 } from "./route-context";
-import {
-  isStandardSchemaV1,
-  type StandardSchemaV1,
-  type StandardSchemaV1Issue,
-} from "./standard-schema";
-import type { Params, Query, ResponseHelpers, TypedBodyResponse, TypedNextResponse } from "./types";
-
-// oxlint-disable-next-line typescript/no-explicit-any -- Procedure error handlers must preserve user-defined error catalog variance.
-type AnyProcedureOnError<TErrorCatalog extends RpcErrorCatalog = any> = ProcedureOnError<
-  // oxlint-disable-next-line typescript/no-explicit-any -- Procedure callbacks intentionally accept any user result type.
-  any,
-  TErrorCatalog
->;
-
-// oxlint-disable-next-line typescript/no-explicit-any -- Validation hooks accept arbitrary target/value/result combinations from user schemas.
-type AnyProcedureValidationErrorHandler<TErrorCatalog extends RpcErrorCatalog = any> =
-  // oxlint-disable-next-line typescript/no-explicit-any -- Validation hooks intentionally accept arbitrary user schema shapes.
-  ProcedureValidationErrorHandler<any, any, any, TErrorCatalog>;
-
-const getStandardSchemaMessage = (issues: readonly StandardSchemaV1Issue[]) => {
-  return issues[0]?.message ?? "Validation failed.";
-};
+import { getStandardSchemaMessage, parseOutputWithSchema } from "./standard-schema";
+import type { Params, ResponseHelpers, TypedBodyResponse, TypedNextResponse } from "./types";
 
 const isValidationTerminalResult = (
   value: ProcedureValidationErrorHandlerResult,
 ): value is Response | NextResponse | ProcedureResult => {
   return value !== undefined;
-};
-
-const formDataToObject = (formData: FormData) => {
-  const normalized: Record<string, FormDataEntryValue | FormDataEntryValue[]> = Object.create(null);
-
-  for (const [key, value] of formData.entries()) {
-    const existing = normalized[key];
-
-    if (existing === undefined) {
-      normalized[key] = value;
-      continue;
-    }
-
-    if (Array.isArray(existing)) {
-      existing.push(value);
-    } else {
-      normalized[key] = [existing, value];
-    }
-  }
-
-  return normalized;
-};
-
-const entriesToNullPrototypeObject = <TValue>(
-  entries: Iterable<readonly [string, TValue]>,
-): Record<string, TValue> => {
-  const result: Record<string, TValue> = Object.create(null);
-
-  for (const [key, value] of entries) {
-    result[key] = value;
-  }
-
-  return result;
 };
 
 const getContractValue = async (
@@ -112,30 +75,19 @@ const getContractValue = async (
     };
   }
 
-  if (target === "json") {
+  if (target === "json" || target === "formData") {
     try {
-      return {
-        ok: true as const,
-        value: await request.json(),
-      };
-    } catch {
-      return {
-        ok: false as const,
-        message: "Invalid JSON body.",
-      };
-    }
-  }
+      const value =
+        target === "json"
+          ? await request.json()
+          : collectRepeatedValues((await request.formData()).entries());
 
-  if (target === "formData") {
-    try {
-      return {
-        ok: true as const,
-        value: formDataToObject(await request.formData()),
-      };
+      return { ok: true as const, value };
     } catch {
       return {
         ok: false as const,
-        message: "Invalid form-data body.",
+        target,
+        message: target === "json" ? "Invalid JSON body." : "Invalid form-data body.",
       };
     }
   }
@@ -149,67 +101,18 @@ const getContractValue = async (
 
   return {
     ok: true as const,
-    value: entriesToNullPrototypeObject(
-      request.cookies.getAll().map((cookie) => [cookie.name, cookie.value] as const),
-    ),
+    value: cookiesToObject(request.cookies.getAll()),
   };
-};
-
-type ProcedureTypeCarrier = {
-  definition: ProcedureDefinition;
-  errorCatalog?: RpcErrorCatalog;
-  middlewares: readonly ProcedureMiddleware[];
-  handler: (...args: never[]) => unknown;
-  middlewareTerminalResult: unknown;
 };
 
 type ProcedureRouteExecutionContext<
   TOutput = unknown,
   TErrorCatalog extends RpcErrorCatalog = DefaultRpcErrorCatalog,
-> = {
+> = Record<ProcedureInputTarget, unknown> & {
   request: NextRequest;
-  params: unknown;
-  query: Query | undefined;
-  json: unknown;
-  formData: unknown;
-  headers: Record<string, string> | undefined;
-  cookies: Record<string, string> | undefined;
   response: ResponseHelpers<TOutput, TErrorCatalog>;
   ctx: Record<string, unknown>;
 };
-
-type InferProcedureDefinition<TProcedure extends ProcedureTypeCarrier> = TProcedure extends {
-  definition: infer TDefinition extends ProcedureDefinition;
-}
-  ? TDefinition
-  : ProcedureDefinition;
-
-type ProcedureIsRouteBound<TProcedure extends ProcedureTypeCarrier> =
-  InferProcedureDefinition<TProcedure> extends {
-    route: infer TRoute;
-  }
-    ? Exclude<TRoute, undefined> extends never
-      ? false
-      : true
-    : false;
-
-type ProcedureHasJsonContract<TProcedure extends ProcedureTypeCarrier> =
-  InferProcedureDefinition<TProcedure> extends {
-    input: ProcedureInputContract<infer TValidationSchema>;
-  }
-    ? "json" extends keyof TValidationSchema["input"]
-      ? true
-      : false
-    : false;
-
-type ProcedureHasFormDataContract<TProcedure extends ProcedureTypeCarrier> =
-  InferProcedureDefinition<TProcedure> extends {
-    input: ProcedureInputContract<infer TValidationSchema>;
-  }
-    ? "formData" extends keyof TValidationSchema["input"]
-      ? true
-      : false
-    : false;
 
 type NextRouteMethodConstraint<
   TProcedure extends ProcedureTypeCarrier,
@@ -220,11 +123,11 @@ type NextRouteMethodConstraint<
         __error__: "Route method terminals only accept procedures that were bound with forRoute(routeContract).";
       }
     : TMethod extends "GET" | "HEAD"
-      ? ProcedureHasJsonContract<TProcedure> extends true
+      ? ProcedureHasInputSchema<TProcedure, "json"> extends true
         ? {
             __error__: "JSON input contracts are not supported for GET or HEAD procedures.";
           }
-        : ProcedureHasFormDataContract<TProcedure> extends true
+        : ProcedureHasInputSchema<TProcedure, "formData"> extends true
           ? {
               __error__: "FormData input contracts are not supported for GET or HEAD procedures.";
             }
@@ -295,27 +198,12 @@ type InferProcedureSharedValidationErrorResponse<TOnValidationError> =
     ? NormalizeProcedureHandlerResult<Exclude<Awaited<ReturnType<TOnValidationError>>, undefined>>
     : never;
 
-type InferProcedureHandlerResult<TProcedure extends ProcedureTypeCarrier> = TProcedure extends {
-  handler: (...args: never[]) => infer TResult;
-}
-  ? Awaited<TResult>
-  : never;
-
 type InferProcedureMiddlewareTerminalResult<TProcedure extends ProcedureTypeCarrier> =
   TProcedure extends {
     middlewareTerminalResult: infer TResult;
   }
     ? TResult
     : never;
-
-type InferProcedureHandler<TProcedure extends ProcedureTypeCarrier> = TProcedure extends {
-  handler: infer THandler;
-}
-  ? THandler
-  : never;
-
-type InferProcedureHandlerContext<TProcedure extends ProcedureTypeCarrier> =
-  InferProcedureHandler<TProcedure> extends (context: infer TContext) => unknown ? TContext : never;
 
 type InferProcedureDeclaredOutput<TProcedure extends ProcedureTypeCarrier> =
   InferProcedureDefinition<TProcedure>["output"] extends {
@@ -413,25 +301,14 @@ type NextRouteResponse<
   >,
   TOnValidationError extends AnyProcedureValidationErrorHandler | undefined = undefined,
 > =
-  IsNever<InferProcedureHandlerResult<TProcedure>> extends true
-    ? | TypedNextResponse<unknown, HttpStatusCode, ContentType>
-      | NormalizeProcedureOutputResult<
-          InferProcedureMiddlewareTerminalResult<TProcedure>,
-          TProcedure
-        >
-      | InferProcedureOnErrorResponse<TOnError>
-      | InferProcedureValidationErrorResponse<TProcedure>
-      | InferProcedureSharedValidationErrorResponse<TOnValidationError>
-      | InferProcedureOutputValidationErrorResponse<TProcedure, TValidateOutput>
-    : | NormalizeProcedureOutputResult<InferProcedureHandlerResult<TProcedure>, TProcedure>
-      | NormalizeProcedureOutputResult<
-          InferProcedureMiddlewareTerminalResult<TProcedure>,
-          TProcedure
-        >
-      | InferProcedureOnErrorResponse<TOnError>
-      | InferProcedureValidationErrorResponse<TProcedure>
-      | InferProcedureSharedValidationErrorResponse<TOnValidationError>
-      | InferProcedureOutputValidationErrorResponse<TProcedure, TValidateOutput>;
+  | (IsNever<InferProcedureHandlerResult<TProcedure>> extends true
+      ? TypedNextResponse<unknown, HttpStatusCode, ContentType>
+      : NormalizeProcedureOutputResult<InferProcedureHandlerResult<TProcedure>, TProcedure>)
+  | NormalizeProcedureOutputResult<InferProcedureMiddlewareTerminalResult<TProcedure>, TProcedure>
+  | InferProcedureOnErrorResponse<TOnError>
+  | InferProcedureValidationErrorResponse<TProcedure>
+  | InferProcedureSharedValidationErrorResponse<TOnValidationError>
+  | InferProcedureOutputValidationErrorResponse<TProcedure, TValidateOutput>;
 
 export type NextRouteHandler<
   TProcedure extends ProcedureTypeCarrier = ProcedureTypeCarrier,
@@ -501,16 +378,6 @@ export type NextRouteExports<
     TOnError,
     TOnValidationError
   >;
-};
-
-const parseOutputWithSchema = async (schema: StandardSchemaV1, value: unknown) => {
-  const result = await schema["~standard"].validate(value);
-
-  if (result.issues) {
-    throw new Error("Procedure output validation failed.");
-  }
-
-  return result.value;
 };
 
 const isSuccessfulStatus = (status: HttpStatusCode | undefined) => {
@@ -634,158 +501,82 @@ const applyParsedProcedureOutput = (
   return routeContext.body(parsedValue, init);
 };
 
-const validateProcedureInputs = async (
+const validateRouteInput = async (
+  target: ProcedureInputTarget,
+  input: ProcedureDefinition["input"],
   request: NextRequest,
   segmentData: { params: Promise<Params> },
   response: ResponseHelpers<unknown, RpcErrorCatalog>,
-  procedureDefinition: ProcedureDefinition,
   sharedOnValidationError: AnyProcedureValidationErrorHandler | undefined,
 ) => {
-  const contracts = procedureDefinition.input?.contracts ?? {};
-  const inputOptions = procedureDefinition.input?.options ?? {};
+  const schema = input?.contracts?.[target];
+  if (!schema) return { ok: true as const, value: undefined };
 
-  if (contracts.json && contracts.formData) {
-    throw new Error(
-      "Procedure body contracts are mutually exclusive; use either .json(schema) or .formData(schema), not both.",
-    );
+  if (
+    (target === "json" || target === "formData") &&
+    (request.method === "GET" || request.method === "HEAD")
+  ) {
+    const bodyType = target === "json" ? "JSON" : "FormData";
+
+    return {
+      ok: false as const,
+      response: response.error("BAD_REQUEST", {
+        message: bodyType + " input contracts are not supported for GET or HEAD requests.",
+      }),
+    };
   }
 
-  const parseContract = async <TTarget extends ProcedureInputTarget>(
-    target: TTarget,
-    schema: StandardSchemaV1 | undefined,
-  ) => {
-    if (!schema) {
-      return {
-        ok: true as const,
-        value: undefined,
-      };
-    }
-
-    const contractValue = await getContractValue(request, segmentData, target);
-    if (!contractValue.ok) {
-      const hookResult = await (
-        inputOptions[target]?.onValidationError ?? sharedOnValidationError
-      )?.({
-        kind: "parse",
-        target: target as "json" | "formData",
-        request,
-        response,
-      });
-
-      return {
-        ok: false as const,
-        response: isValidationTerminalResult(hookResult)
-          ? hookResult
-          : response.error("BAD_REQUEST", { message: contractValue.message }),
-      };
-    }
-
-    const rawValue = contractValue.value;
-    const result = await schema["~standard"].validate(rawValue);
-
-    if (!result.issues) {
-      return {
-        ok: true as const,
-        value: result.value,
-      };
-    }
-
+  const inputOptions = input?.options ?? {};
+  const contractValue = await getContractValue(request, segmentData, target);
+  if (!contractValue.ok) {
     const hookResult = await (inputOptions[target]?.onValidationError ?? sharedOnValidationError)?.(
       {
-        kind: "validation",
-        target,
-        value: rawValue,
-        issues: result.issues,
+        kind: "parse",
+        target: contractValue.target,
         request,
         response,
       },
     );
 
-    if (isValidationTerminalResult(hookResult)) {
-      return {
-        ok: false as const,
-        response: hookResult,
-      };
-    }
-
     return {
       ok: false as const,
-      response: response.error("BAD_REQUEST", {
-        message: getStandardSchemaMessage(result.issues),
-      }),
+      response: isValidationTerminalResult(hookResult)
+        ? hookResult
+        : response.error("BAD_REQUEST", { message: contractValue.message }),
     };
-  };
-
-  const paramsResult = await parseContract("params", contracts.params);
-  if (!paramsResult.ok) {
-    return paramsResult;
   }
 
-  const queryResult = await parseContract("query", contracts.query);
-  if (!queryResult.ok) {
-    return queryResult;
+  const rawValue = contractValue.value;
+  const result = await schema["~standard"].validate(rawValue);
+
+  if (!result.issues) {
+    return {
+      ok: true as const,
+      value: result.value,
+    };
   }
 
-  const jsonResult =
-    request.method === "GET" || request.method === "HEAD"
-      ? contracts.json
-        ? (() => {
-            return {
-              ok: false as const,
-              response: response.error("BAD_REQUEST", {
-                message: "JSON input contracts are not supported for GET or HEAD requests.",
-              }),
-            };
-          })()
-        : {
-            ok: true as const,
-            value: undefined,
-          }
-      : await parseContract("json", contracts.json);
-  if (!jsonResult.ok) {
-    return jsonResult;
-  }
+  const hookResult = await (inputOptions[target]?.onValidationError ?? sharedOnValidationError)?.({
+    kind: "validation",
+    target,
+    value: rawValue,
+    issues: result.issues,
+    request,
+    response,
+  });
 
-  const formDataResult =
-    request.method === "GET" || request.method === "HEAD"
-      ? contracts.formData
-        ? (() => {
-            return {
-              ok: false as const,
-              response: response.error("BAD_REQUEST", {
-                message: "FormData input contracts are not supported for GET or HEAD requests.",
-              }),
-            };
-          })()
-        : {
-            ok: true as const,
-            value: undefined,
-          }
-      : await parseContract("formData", contracts.formData);
-  if (!formDataResult.ok) {
-    return formDataResult;
-  }
-
-  const headersResult = await parseContract("headers", contracts.headers);
-  if (!headersResult.ok) {
-    return headersResult;
-  }
-
-  const cookiesResult = await parseContract("cookies", contracts.cookies);
-  if (!cookiesResult.ok) {
-    return cookiesResult;
+  if (isValidationTerminalResult(hookResult)) {
+    return {
+      ok: false as const,
+      response: hookResult,
+    };
   }
 
   return {
-    ok: true as const,
-    values: {
-      params: paramsResult.value,
-      query: queryResult.value,
-      json: jsonResult.value,
-      formData: formDataResult.value,
-      headers: headersResult.value,
-      cookies: cookiesResult.value,
-    },
+    ok: false as const,
+    response: response.error("BAD_REQUEST", {
+      message: getStandardSchemaMessage(result.issues),
+    }),
   };
 };
 
@@ -817,19 +608,15 @@ export const createNextRoute = <
     | NextResponse
     | ProcedureResult
     | Promise<Response | NextResponse | ProcedureResult>;
-  const outputSchema = procedure.definition.output?.schema;
+  type ExecutionContext = ProcedureRouteExecutionContext<
+    InferProcedureDeclaredOutput<TProcedure>,
+    InferProcedureErrorCatalog<TProcedure>
+  >;
   const pipelineSteps = [
-    ...(procedure.middlewares as unknown as readonly ((
-      context: ProcedureRouteExecutionContext<
-        InferProcedureDeclaredOutput<TProcedure>,
-        InferProcedureErrorCatalog<TProcedure>
-      >,
-    ) => ProcedureMiddlewareResult | Promise<ProcedureMiddlewareResult>)[]),
-  ] as const;
+    ...procedure.middlewares,
+  ] as unknown as ExecutionMiddleware<ExecutionContext>[];
 
-  if (procedure.definition.output !== undefined && !isStandardSchemaV1(outputSchema)) {
-    throw new Error("Procedure output contracts must implement Standard Schema V1 when declared.");
-  }
+  const outputSchema = getOutputSchema(procedure.definition.output);
 
   const inputContracts = procedure.definition.input?.contracts ?? {};
   if (inputContracts.json && inputContracts.formData) {
@@ -837,9 +624,7 @@ export const createNextRoute = <
       "Procedure body contracts are mutually exclusive; use either .json(schema) or .formData(schema), not both.",
     );
   }
-  if (Object.values(inputContracts).some((contract) => !isStandardSchemaV1(contract))) {
-    throw new Error("Procedure input contracts must implement Standard Schema V1.");
-  }
+  assertInputSchemas(inputContracts);
 
   const routeHandler = async (
     request: NextRequest,
@@ -853,10 +638,7 @@ export const createNextRoute = <
     >(errorCatalog);
 
     try {
-      const executionContext: ProcedureRouteExecutionContext<
-        InferProcedureDeclaredOutput<TProcedure>,
-        InferProcedureErrorCatalog<TProcedure>
-      > = {
+      const executionContext: ExecutionContext = {
         request,
         params: undefined,
         query: undefined,
@@ -872,18 +654,12 @@ export const createNextRoute = <
       let terminal: Response | NextResponse | ProcedureResult | undefined;
       for (const step of steps) {
         if ("target" in step) {
-          const input = procedure.definition.input;
-          const inputResult = await validateProcedureInputs(
+          const inputResult = await validateRouteInput(
+            step.target,
+            procedure.definition.input,
             request,
             segmentData,
             response as unknown as ResponseHelpers<unknown, RpcErrorCatalog>,
-            {
-              ...procedure.definition,
-              input: {
-                ...input,
-                contracts: { [step.target]: input?.contracts?.[step.target] },
-              },
-            },
             options.onValidationError,
           );
           if (!inputResult.ok) {
@@ -892,45 +668,25 @@ export const createNextRoute = <
               inputResult.response,
             ) as NextRouteResponse<TProcedure, TValidateOutput, TOnError, TOnValidationError>;
           }
-          Object.assign(executionContext, {
-            [step.target]: inputResult.values[step.target],
-          });
+          executionContext[step.target] = inputResult.value;
         } else {
           const value = await pipelineSteps[step.middleware]?.(executionContext);
-          if (value instanceof Response || isProcedureResult(value)) {
-            terminal = value;
-            break;
-          }
-          if (value && typeof value === "object" && "ctx" in value) {
-            executionContext.ctx = {
-              ...executionContext.ctx,
-              ...(value.ctx as Record<string, unknown>),
-            };
-          }
+          terminal = applyMiddlewareResult(executionContext, value);
+          if (terminal !== undefined) break;
         }
       }
-      const result =
+      let result =
         terminal ?? (await handler(executionContext as InferProcedureHandlerContext<TProcedure>));
 
-      const outputValidationValue =
-        outputSchema !== undefined
-          ? getProcedureOutputValidationValue(result as Response | NextResponse | ProcedureResult)
-          : undefined;
-
-      let normalizedResult = result as Response | NextResponse | ProcedureResult;
-
-      if (outputValidationValue !== undefined) {
-        const parsedOutput = await parseOutputWithSchema(
-          outputSchema as StandardSchemaV1,
-          outputValidationValue.value,
-        );
-
-        normalizedResult =
-          applyParsedProcedureOutput(routeContext, normalizedResult, parsedOutput) ??
-          normalizedResult;
+      if (outputSchema !== undefined) {
+        const output = getProcedureOutputValidationValue(result);
+        if (output !== undefined) {
+          const parsed = await parseOutputWithSchema(outputSchema, output.value);
+          result = applyParsedProcedureOutput(routeContext, result, parsed) ?? result;
+        }
       }
 
-      return normalizeProcedureResult(routeContext, normalizedResult) as NextRouteResponse<
+      return normalizeProcedureResult(routeContext, result) as NextRouteResponse<
         TProcedure,
         TValidateOutput,
         TOnError,

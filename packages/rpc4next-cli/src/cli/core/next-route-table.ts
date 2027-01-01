@@ -19,8 +19,12 @@ export const metadataRevision = (baseDir: string, requireComplete = false) => {
     path.join(directory, name),
   );
   const stats = files.map((file) => fs.statSync(file, { bigint: true, throwIfNoEntry: false }));
-  if (!stats[0] || !stats[1] || (requireComplete && !stats[2]))
-    fail("Waiting for complete Next.js type generation.");
+  const missing = files.filter((_, index) => !stats[index] && (requireComplete || index < 2));
+  if (missing.length) {
+    fail(
+      `Waiting for complete Next.js type generation. Missing ${missing.join(", ")}. Run next typegen in the target project.`,
+    );
+  }
   if (
     stats[2] &&
     !(stats[0]!.mtimeNs <= stats[1]!.mtimeNs && stats[1]!.mtimeNs <= stats[2].mtimeNs)

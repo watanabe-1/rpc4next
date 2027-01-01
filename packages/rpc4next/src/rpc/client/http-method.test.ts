@@ -146,6 +146,32 @@ describe("httpMethod (integration test without excessive mocks)", () => {
     expect(calledInit?.body).toBe(JSON.stringify(params));
   });
 
+  it("isolates body, typed headers, and cookies across calls to the same method", async () => {
+    const calls: RequestInit[] = [];
+    const post = httpMethod("$post", ["http://example.com"], {}, [], {
+      cookieMode: "explicit",
+      init: { headersInit: new Headers({ Cookie: "session=default" }) },
+      fetch: async (_input, init) => {
+        calls.push(init ?? {});
+
+        return new Response(null);
+      },
+    });
+
+    await post({
+      body: { json: { id: 1 } },
+      requestHeaders: { headers: { "X-Once": "first" }, cookies: { extra: "1" } },
+    });
+    await post();
+
+    expect(calls[0].headers).toEqual({
+      cookie: "session=default; extra=1",
+      "content-type": "application/json",
+      "x-once": "first",
+    });
+    expect(calls[1]).toEqual({ method: "POST", headers: { cookie: "session=default" } });
+  });
+
   it("prefers options.fetch over defaultOptions.fetch and global fetch", async () => {
     const key = "$put";
     const paths = ["http://example.com", "api", "update"];

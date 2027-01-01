@@ -6,53 +6,29 @@ type ProxyState = {
   segment: string;
   dynamicKey: string | undefined;
   params: PathParamsInput;
-  paths: string[] | undefined;
-  dynamicKeys: string[] | undefined;
+  resolved?: { paths: string[]; dynamicKeys: string[] };
 };
 
-const materializePaths = (state: ProxyState): string[] => {
-  if (state.paths) {
-    return state.paths;
-  }
+const resolvePath = (state: ProxyState) => {
+  if (state.resolved) return state.resolved;
 
-  const segments: string[] = [];
+  const paths: string[] = [];
+  const dynamicKeys: string[] = [];
   for (let current: ProxyState | undefined = state; current; current = current.parent) {
-    segments.push(current.segment);
+    paths.push(current.segment);
+    if (current.dynamicKey) dynamicKeys.push(current.dynamicKey);
   }
 
-  state.paths = segments.reverse();
+  state.resolved = { paths: paths.reverse(), dynamicKeys: dynamicKeys.reverse() };
 
-  return state.paths;
+  return state.resolved;
 };
 
-const materializeDynamicKeys = (state: ProxyState): string[] => {
-  if (state.dynamicKeys) {
-    return state.dynamicKeys;
-  }
-
-  const keys: string[] = [];
-  for (let current: ProxyState | undefined = state; current; current = current.parent) {
-    if (current.dynamicKey) {
-      keys.push(current.dynamicKey);
-    }
-  }
-
-  state.dynamicKeys = keys.reverse();
-
-  return state.dynamicKeys;
-};
-
-const extendState = (
-  state: ProxyState,
-  segment: string,
-  params: PathParamsInput = state.params,
-): ProxyState => ({
+const extendState = (state: ProxyState, segment: string): ProxyState => ({
   parent: state,
   segment,
   dynamicKey: isDynamic(segment) ? segment : undefined,
-  params,
-  paths: undefined,
-  dynamicKeys: undefined,
+  params: state.params,
 });
 
 const createProxy = <T>(
@@ -104,16 +80,14 @@ const createProxy = <T>(
         return undefined as unknown as T;
       }
 
-      const k = String(key);
-
       // Give the handler a chance to produce a terminal value or a method.
-      const handled = handler(k, {
+      const handled = handler(key, {
         get paths() {
-          return materializePaths(state);
+          return resolvePath(state).paths;
         },
         params: state.params,
         get dynamicKeys() {
-          return materializeDynamicKeys(state);
+          return resolvePath(state).dynamicKeys;
         },
         options,
       });
@@ -122,7 +96,7 @@ const createProxy = <T>(
       }
 
       // Extend the chain with either a dynamic or static segment.
-      return createProxy(handler, options, extendState(state, k));
+      return createProxy(handler, options, extendState(state, key));
     },
   });
 
@@ -137,6 +111,4 @@ export const makeCreateRpc =
       segment: base,
       dynamicKey: undefined,
       params: Object.create(null),
-      paths: undefined,
-      dynamicKeys: undefined,
     });

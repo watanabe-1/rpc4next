@@ -30,88 +30,76 @@ function normalizeUserArgs(argv: string[]): string[] {
 }
 
 function printHelp(logger: Logger) {
-  // Keep this simple (you can expand later if you want).
   const text = `
 Generate RPC client type definitions based on the Next.js path structure.
 
 Usage:
-  rpc4next init [options]
+  rpc4next init [--dry-run] [--force]
   rpc4next <baseDir> <outputPath> [options]
   rpc4next [options]
 
-Arguments:
-  baseDir       Base directory containing Next.js paths for type generation
-  outputPath    Output path for the generated type definitions
-                Both can be omitted when rpc4next.config.json provides them
+First run:
+  Run next typegen in your Next.js project before initializing or generating.
+  Preview setup with rpc4next init --dry-run or generate directly, for example:
+  rpc4next app src/generated/rpc.ts --params-file route-contract.ts
 
-Options:
+Arguments:
+  baseDir       Next.js App Router directory (app or src/app)
+  outputPath    Output path for the generated type definitions
+                Both can be omitted when rpc4next.config.json in the current
+                directory provides them
+
+Init options:
   --dry-run                    Show files that would be created without writing
   --force                      Overwrite existing files when initializing
-  -w, --watch                   Watch mode: regenerate on file changes
-  -c, --check                   Check generated files without writing changes
-  -p, --params-file [filename]  Generate params types file (optional filename)
-  Config file:                  rpc4next.config.json in the current directory
-  -h, --help                    Show help
+
+Generation options:
+  -w, --watch                  Regenerate on file changes
+  -c, --check                  Check without writing (cannot be used with --watch)
+  -p, --params-file <filename> Generate route contracts using a filename without a path
+
+  -h, --help                   Show help
 `.trim();
 
   logger.info(text);
 }
 
-/**
- * Parse "-p/--params-file [filename]" where filename is OPTIONAL. - If "-p" is provided without a
- * value, set paramsFile = true. - If "-p foo" is provided, set paramsFile = "foo".
- *
- * Note: util.parseArgs doesn't natively support "optional option value" in the same way commander
- * does, so we handle this flag manually.
- */
-function extractOptionalValueFlag(
-  args: string[],
-  keys: string[],
-): { args: string[]; value: true | string | undefined } {
-  const out: string[] = [];
-  let value: true | string | undefined;
+// parseArgs does not support a flag with an optional value. Consume it before strict parsing.
+function extractParamsFile(args: string[]) {
+  const remaining: string[] = [];
+  let paramsFile: CliOptions["paramsFile"];
 
   for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-
-    // Support --params-file=foo
-    let consumedByEqualsForm = false;
-    for (const k of keys) {
-      if (a.startsWith(`${k}=`)) {
-        value = a.slice(`${k}=`.length) || true;
-        consumedByEqualsForm = true;
-        // do not push this arg (consumed)
-        break;
-      }
-    }
-    if (consumedByEqualsForm) continue;
-
-    if (keys.includes(a)) {
-      const next = args[i + 1];
-
-      // If next token exists and is not another option, treat as value.
-      if (typeof next === "string" && !next.startsWith("-")) {
-        value = next;
-        i++; // consume next
-      } else {
-        value = true;
-      }
-      continue; // consume current
+    const arg = args[i];
+    if (arg.startsWith("--params-file=") || arg.startsWith("-p=")) {
+      paramsFile = arg.slice(arg.indexOf("=") + 1) || true;
+      continue;
     }
 
-    out.push(a);
+    if (arg !== "--params-file" && arg !== "-p") {
+      remaining.push(arg);
+      continue;
+    }
+
+    const next = args[i + 1];
+    if (next !== undefined && !next.startsWith("-")) {
+      paramsFile = next;
+      i++;
+    } else {
+      paramsFile = true;
+    }
   }
 
-  return { args: out, value };
+  return { remaining, paramsFile };
 }
 
 export const runCli = (argv: string[], logger: Logger = createLogger()) => {
   try {
-    const userArgs0 = normalizeUserArgs(argv);
+    const userArgs = normalizeUserArgs(argv);
 
-    if (userArgs0[0] === "init") {
+    if (userArgs[0] === "init") {
       const { values } = parseArgs({
-        args: userArgs0.slice(1),
+        args: userArgs.slice(1),
         options: {
           "dry-run": { type: "boolean" },
           force: { type: "boolean" },
@@ -138,14 +126,10 @@ export const runCli = (argv: string[], logger: Logger = createLogger()) => {
       );
     }
 
-    // Handle optional-value flag first (so parseArgs can stay strict/easy).
-    const { args: userArgs1, value: paramsFileRaw } = extractOptionalValueFlag(userArgs0, [
-      "-p",
-      "--params-file",
-    ]);
+    const { remaining, paramsFile: paramsFileRaw } = extractParamsFile(userArgs);
 
     const { values, positionals } = parseArgs({
-      args: userArgs1,
+      args: remaining,
       options: {
         watch: { type: "boolean", short: "w" },
         check: { type: "boolean", short: "c" },
@@ -163,7 +147,7 @@ export const runCli = (argv: string[], logger: Logger = createLogger()) => {
     const config = loadCliConfig();
     const baseDir = positionals[0] ?? config.baseDir;
     const outputPath = positionals[1] ?? config.outputPath;
-    const paramsFile = paramsFileRaw !== undefined ? paramsFileRaw : config.paramsFile;
+    const paramsFile = paramsFileRaw ?? config.paramsFile;
 
     if (!baseDir || !outputPath) {
       logger.error("Missing required arguments: <baseDir> <outputPath>");
@@ -171,7 +155,6 @@ export const runCli = (argv: string[], logger: Logger = createLogger()) => {
       process.exit(EXIT_FAILURE as number);
     }
 
-    // Build CliOptions compatible with your existing handler.
     const options: CliOptions = {
       watch: Boolean(values.watch),
       check: Boolean(values.check),
@@ -183,7 +166,7 @@ export const runCli = (argv: string[], logger: Logger = createLogger()) => {
       ...(config.testManifestOutputPath !== undefined
         ? { testManifestOutputPath: config.testManifestOutputPath }
         : {}),
-    } as CliOptions;
+    };
 
     void Promise.resolve(handleCli(baseDir, outputPath, options, logger))
       .then((exitCode) => {

@@ -50,7 +50,6 @@ describe("handleCli", () => {
       outputPath: expect.stringContaining("/outputDir"),
       paramsFileName: "params.json",
       logger,
-      preserveCache: false,
     });
   });
 
@@ -69,7 +68,6 @@ describe("handleCli", () => {
       paramsFileName: "params.json",
       testManifestOutputPath: expect.stringContaining("/test/generated/rpc-test-manifest.ts"),
       logger,
-      preserveCache: false,
     });
   });
 
@@ -99,7 +97,6 @@ describe("handleCli", () => {
                 .replace(/\\/g, "/"),
             }
           : {}),
-        ...(!check ? { preserveCache: false } : {}),
         logger,
       });
       expect(logger.error).not.toHaveBeenCalled();
@@ -148,6 +145,19 @@ describe("handleCli", () => {
     const result = handleCli(baseDir, outputPath, options, logger);
 
     expect(result).toBe(1);
+  });
+
+  it.each([
+    [new Error("scan failed"), "Failed to check generated files: scan failed"],
+    ["unavailable", "Unknown error occurred during check: unavailable"],
+  ] as const)("reports a check failure without attempting generation: %s", (failure, message) => {
+    vi.mocked(generatorModule.checkGenerated).mockImplementationOnce(() => {
+      throw failure;
+    });
+
+    expect(handleCli(baseDir, outputPath, { check: true }, logger)).toBe(1);
+    expect(logger.error).toHaveBeenCalledWith(message);
+    expect(generatorModule.generate).not.toHaveBeenCalled();
   });
 
   it("should reject check and watch together", () => {
@@ -342,7 +352,6 @@ describe("handleCli", () => {
       outputPath: expect.stringContaining("/outputDir"),
       paramsFileName: "params.json",
       logger,
-      preserveCache: true,
     });
   });
 
@@ -357,7 +366,6 @@ describe("handleCli", () => {
       outputPath: expect.stringContaining("/outputDir"),
       paramsFileName: null,
       logger,
-      preserveCache: false,
     });
     expect(watcherModule.setupWatcher).not.toHaveBeenCalled();
     expect(logger.error).not.toHaveBeenCalled();

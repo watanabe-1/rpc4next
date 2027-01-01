@@ -2,7 +2,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cleanupTempDir, makeTempDir, writeTree } from "../../test-helpers/tmp-dir.js";
-import { readNextRouteTable } from "./next-route-table.js";
+import { metadataRevision, readNextRouteTable } from "./next-route-table.js";
 
 describe("Next.js output adapter", () => {
   let directory: string;
@@ -47,6 +47,20 @@ describe("Next.js output adapter", () => {
     ]);
     writeTree(directory, { "build/types/validator.ts": validator(true) });
     expect(readNextRouteTable(path.join(directory, "app"))).toEqual(normal);
+  });
+  it("identifies missing metadata and how to generate it", () => {
+    writeTree(directory, { "next-env.d.ts": 'import "./other/types/routes.d.ts";' });
+    const types = path.join(directory, "other/types");
+    expect(() => readNextRouteTable(path.join(directory, "app"))).toThrow(
+      `Missing ${path.join(types, "routes.d.ts")}, ${path.join(types, "validator.ts")}. Run next typegen`,
+    );
+  });
+  it("only requests root params when the watcher needs a complete revision", () => {
+    const app = path.join(directory, "app");
+    expect(() => metadataRevision(app)).not.toThrow();
+    expect(() => metadataRevision(app, true)).toThrow(
+      `Missing ${path.join(directory, "build/types/root-params.d.ts")}. Run next typegen`,
+    );
   });
   it("rejects a route union without source mappings", () => {
     writeTree(directory, { "build/types/validator.ts": "" });

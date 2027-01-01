@@ -4,18 +4,18 @@ import type { JsonMediaType, NormalizeMediaType } from "../lib/media-type-types"
 import type { RpcResponseMetadata } from "../lib/response-types";
 import type { RpcErrorEnvelope } from "../server/error";
 
-type SuccessfulResponse<TResponse> =
+// Use status metadata when available, falling back to literal Response.ok branches.
+type ResponseByOk<TResponse, TOk extends boolean> =
   TResponse extends RpcResponseMetadata<unknown, infer TStatus, ContentType>
     ? TStatus extends SuccessfulHttpStatusCode
-      ? TResponse
-      : never
-    : Extract<TResponse, { readonly ok: true }>;
-type ErrorResponse<TResponse> =
-  TResponse extends RpcResponseMetadata<unknown, infer TStatus, ContentType>
-    ? TStatus extends SuccessfulHttpStatusCode
-      ? never
-      : TResponse
-    : Extract<TResponse, { readonly ok: false }>;
+      ? TOk extends true
+        ? TResponse
+        : never
+      : TOk extends false
+        ? TResponse
+        : never
+    : Extract<TResponse, { readonly ok: TOk }>;
+
 type RpcResponseSource<TMethodOrResponsePromise> = TMethodOrResponsePromise extends {
   (...args: infer _TArgs): infer TResponsePromise;
 }
@@ -60,18 +60,20 @@ type ParsedPayloadByContentType<
 
 /** Infers the parsed success payload for a typed RPC response or response promise. */
 export type SuccessfulResponsePayload<TResponse> = [
-  SuccessfulResponse<Awaited<TResponse>>,
+  ResponseByOk<Awaited<TResponse>, true>,
 ] extends [never]
   ? ParsedPayload<Awaited<TResponse>>
-  : ParsedPayload<SuccessfulResponse<Awaited<TResponse>>>;
+  : ParsedPayload<ResponseByOk<Awaited<TResponse>, true>>;
 
 /** Alias for `SuccessfulResponsePayload`; kept for callers that expect JSON success bodies. */
 export type SuccessfulJsonPayload<TResponse> = SuccessfulResponsePayload<TResponse>;
 
 /** Infers the parsed non-2xx payload for a typed RPC response or response promise. */
-export type ErrorResponsePayload<TResponse> = [ErrorResponse<Awaited<TResponse>>] extends [never]
+export type ErrorResponsePayload<TResponse> = [ResponseByOk<Awaited<TResponse>, false>] extends [
+  never,
+]
   ? never
-  : ParsedPayload<ErrorResponse<Awaited<TResponse>>>;
+  : ParsedPayload<ResponseByOk<Awaited<TResponse>, false>>;
 
 type ErrorCodeFromPayload<TPayload> =
   TPayload extends RpcErrorEnvelope<infer TCode, unknown> ? TCode : never;
@@ -95,110 +97,36 @@ type RpcResponseByStatus<
     : never
   : never;
 
-type RpcPayloadByStatus<TMethodOrResponsePromise, TStatus extends number> = ParsedPayload<
-  RpcResponseByStatus<TMethodOrResponsePromise, TStatus>
->;
-
-type RpcSuccessPayload<TMethodOrResponsePromise> = SuccessfulResponsePayload<
-  RpcResponseSource<TMethodOrResponsePromise>
->;
-
-type RpcErrorPayload<TMethodOrResponsePromise> = ErrorResponsePayload<
-  RpcResponseSource<TMethodOrResponsePromise>
->;
-
-type RpcErrorCode<TMethodOrResponsePromise> = ErrorResponseCode<
-  RpcResponseSource<TMethodOrResponsePromise>
->;
-
-type RpcRequestInferTarget = "input" | "query" | "json" | "formData" | "headers" | "cookies";
+type RequestFieldGroup = {
+  json: "body";
+  formData: "body";
+  headers: "requestHeaders";
+  cookies: "requestHeaders";
+};
+type RpcRequestInferTarget = "input" | "query" | keyof RequestFieldGroup;
 type RpcResponseInferStatus = number | "success" | "error";
 type RpcResponseInferSelect = "payload" | "response";
 
 type ExtractQueryInput<TInput> =
   NonNullable<TInput> extends { query?: infer TQuery }
     ? TQuery
-    : NonNullable<TInput> extends { query: infer TQuery }
-      ? TQuery
-      : NonNullable<TInput> extends { url?: infer TUrl }
-        ? ExtractQueryInput<TUrl>
-        : NonNullable<TInput> extends { url: infer TUrl }
-          ? ExtractQueryInput<TUrl>
-          : never;
-
-type ExtractJsonInput<TInput> =
-  NonNullable<TInput> extends {
-    body?: {
-      json?: infer TJson;
-    };
-  }
-    ? TJson
-    : NonNullable<TInput> extends {
-          body: {
-            json: infer TJson;
-          };
-        }
-      ? TJson
+    : NonNullable<TInput> extends { url?: infer TUrl }
+      ? ExtractQueryInput<TUrl>
       : never;
 
-type ExtractFormDataInput<TInput> =
+// Optional properties also match the required fields of generated methods.
+type ExtractRequestField<TInput, TField extends keyof RequestFieldGroup> =
   NonNullable<TInput> extends {
-    body?: {
-      formData?: infer TFormData;
-    };
+    [Group in RequestFieldGroup[TField]]?: { [Field in TField]?: infer TValue };
   }
-    ? TFormData
-    : NonNullable<TInput> extends {
-          body: {
-            formData: infer TFormData;
-          };
-        }
-      ? TFormData
-      : never;
-
-type ExtractHeadersInput<TInput> =
-  NonNullable<TInput> extends {
-    requestHeaders?: {
-      headers?: infer THeaders;
-    };
-  }
-    ? THeaders
-    : NonNullable<TInput> extends {
-          requestHeaders: {
-            headers: infer THeaders;
-          };
-        }
-      ? THeaders
-      : never;
-
-type ExtractCookiesInput<TInput> =
-  NonNullable<TInput> extends {
-    requestHeaders?: {
-      cookies?: infer TCookies;
-    };
-  }
-    ? TCookies
-    : NonNullable<TInput> extends {
-          requestHeaders: {
-            cookies: infer TCookies;
-          };
-        }
-      ? TCookies
-      : never;
+    ? TValue
+    : never;
 
 type RpcQueryInput<TMethodOrUrl> = TMethodOrUrl extends {
   (...args: infer TArgs): unknown;
 }
   ? ExtractQueryInput<TArgs[0]>
   : ExtractQueryInput<TMethodOrUrl>;
-
-type RpcJsonInput<TMethod> = ExtractJsonInput<RpcRequestInput<TMethod>>;
-
-type RpcFormDataInput<TMethod> = ExtractFormDataInput<RpcRequestInput<TMethod>>;
-
-type RpcHeadersInput<TMethod> = ExtractHeadersInput<RpcRequestInput<TMethod>>;
-
-type RpcCookiesInput<TMethod> = ExtractCookiesInput<RpcRequestInput<TMethod>>;
 
 /**
  * Infers the input object accepted by a generated RPC method or `$url` helper.
@@ -213,15 +141,9 @@ export type InferRpcRequestType<
   ? RpcRequestInput<TMethodOrUrl>
   : TTarget extends "query"
     ? RpcQueryInput<TMethodOrUrl>
-    : TTarget extends "json"
-      ? RpcJsonInput<TMethodOrUrl>
-      : TTarget extends "formData"
-        ? RpcFormDataInput<TMethodOrUrl>
-        : TTarget extends "headers"
-          ? RpcHeadersInput<TMethodOrUrl>
-          : TTarget extends "cookies"
-            ? RpcCookiesInput<TMethodOrUrl>
-            : never;
+    : TTarget extends keyof RequestFieldGroup
+      ? ExtractRequestField<RpcRequestInput<TMethodOrUrl>, TTarget>
+      : never;
 
 /**
  * Infers a parsed RPC response payload.
@@ -235,14 +157,16 @@ export type InferRpcResponseType<
   TStatus extends RpcResponseInferStatus = "success",
   TSelect extends RpcResponseInferSelect = "payload",
 > = TStatus extends "success"
-  ? RpcSuccessPayload<TMethodOrResponsePromise>
+  ? SuccessfulResponsePayload<RpcResponseSource<TMethodOrResponsePromise>>
   : TStatus extends "error"
-    ? RpcErrorPayload<TMethodOrResponsePromise>
+    ? ErrorResponsePayload<RpcResponseSource<TMethodOrResponsePromise>>
     : TStatus extends number
       ? TSelect extends "response"
         ? RpcResponseByStatus<TMethodOrResponsePromise, TStatus>
-        : RpcPayloadByStatus<TMethodOrResponsePromise, TStatus>
+        : ParsedPayload<RpcResponseByStatus<TMethodOrResponsePromise, TStatus>>
       : never;
 
 /** Infers the rpc4next error code union produced by a generated RPC method. */
-export type InferRpcErrorCode<TMethodOrResponsePromise> = RpcErrorCode<TMethodOrResponsePromise>;
+export type InferRpcErrorCode<TMethodOrResponsePromise> = ErrorResponseCode<
+  RpcResponseSource<TMethodOrResponsePromise>
+>;

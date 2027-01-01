@@ -1,32 +1,34 @@
 import { NextRequest } from "next/server";
 import {
-  HTTP_METHODS,
+  CATCH_ALL_PREFIX,
+  DYNAMIC_PREFIX,
   encodeRouteParamName,
+  HTTP_METHODS,
   type HttpMethod,
-  type OPTIONAL_CATCH_ALL_PREFIX,
-  type CATCH_ALL_PREFIX,
-  type DYNAMIC_PREFIX,
+  OPTIONAL_CATCH_ALL_PREFIX,
 } from "rpc4next-shared";
 
+import { searchParamsToObject } from "../lib/search-params";
 import { runWithRpcPageTestRequest } from "../server/page-test-request-context";
 import type { ProcedureRouteContract } from "../server/procedure-types";
 import { makeCreateRpc } from "./rpc";
 import { createRpcClient } from "./rpc-client";
 import type {
+  AllOptional,
+  DynamicKey,
   DynamicPathProxyAsFunction,
   InferPageRenderResult,
   InferPageQuery,
-  ParamsKey,
+  PathMarkerKey,
+  PathParamArgs,
   PathParamsInput,
-  QueryKey,
   RpcClientCreationOptions,
   RpcEndpoint,
   RpcGeneratedPathStructure,
-  rpc4nextGeneratedSchemaSymbol,
-  rpc4nextPageRouteSymbol,
+  UrlArgsObj,
   UrlOptions,
 } from "./types";
-import { createUrl } from "./url";
+import { createUrl, safeDecodeSegment } from "./url";
 
 /** Dynamic params supplied to route handlers by `createRpcTestClient`. */
 export type RpcTestRouteParams = Record<string, string | string[] | undefined>;
@@ -83,141 +85,92 @@ export type RpcTestPageRendererOptions = {
   baseUrl?: string;
 };
 
-type RpcGeneratedSchemaKey = typeof rpc4nextGeneratedSchemaSymbol;
-type RpcPageRouteKey = typeof rpc4nextPageRouteSymbol;
-type HasQueryMarker = Record<QueryKey, unknown>;
-type AllOptional<T> = Partial<T> extends T ? true : false;
-type OptionalCatchAllKey = `${typeof OPTIONAL_CATCH_ALL_PREFIX}${string}`;
-type CatchAllKey = `${typeof CATCH_ALL_PREFIX}${string}`;
-type DynamicKey = `${typeof DYNAMIC_PREFIX}${string}`;
-type NonEmptyArray<T> = [T, ...T[]];
-type RpcTestPageRenderUrlOptions<T> = T extends HasQueryMarker
-  ? AllOptional<T[QueryKey]> extends true
-    ? { query?: T[QueryKey]; hash?: string }
-    : { query: T[QueryKey]; hash?: string }
-  : { hash?: string };
-type RpcTestPageRenderOptions<T, TUrlOptions = RpcTestPageRenderUrlOptions<T>> = {
-  init?: RequestInit;
-} & (AllOptional<TUrlOptions> extends true ? { url?: TUrlOptions } : { url: TUrlOptions });
+type RpcTestPageRenderOptions<T> = { init?: RequestInit } & UrlArgsObj<T, never>;
 type RpcTestPageRenderArgs<T, TOptions = RpcTestPageRenderOptions<T>> =
   AllOptional<TOptions> extends true ? [options?: TOptions] : [options: TOptions];
 type RpcTestPagePathProxyAsFunction<T> = {
   $render: (...args: RpcTestPageRenderArgs<T>) => Promise<InferPageRenderResult<T>>;
 };
-type ParamFunction<T, TParamArgs extends unknown[]> = (
-  ...args: TParamArgs
-) => RpcTestPageDynamicPathProxyAsFunction<T>;
-
 /** Generated page test proxy shape with `$render()` available at page leaves. */
 export type RpcTestPageDynamicPathProxyAsFunction<T> = Omit<
   (T extends RpcEndpoint ? RpcTestPagePathProxyAsFunction<T> : unknown) & {
-    [K in keyof T]: K extends OptionalCatchAllKey
-      ? ParamFunction<T[K], [value?: string[]]>
-      : K extends CatchAllKey
-        ? ParamFunction<T[K], [value: NonEmptyArray<string>]>
-        : K extends DynamicKey
-          ? ParamFunction<T[K], [value: string | number]>
-          : RpcTestPageDynamicPathProxyAsFunction<T[K]>;
+    [K in keyof T]: K extends DynamicKey
+      ? (...args: PathParamArgs<K>) => RpcTestPageDynamicPathProxyAsFunction<T[K]>
+      : RpcTestPageDynamicPathProxyAsFunction<T[K]>;
   },
-  QueryKey | ParamsKey | RpcGeneratedSchemaKey | RpcPageRouteKey
+  PathMarkerKey
 >;
 
 const DEFAULT_TEST_BASE_URL = "http://rpc4next.test";
 const httpMethods = new Set<string>(HTTP_METHODS);
 
-const safeDecode = (value: string | undefined) => {
-  if (value === undefined) return undefined;
-
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-};
-
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const normalizeSegment = (value: string) => encodeURIComponent(safeDecode(value) ?? "");
+const normalizeSegment = (value: string) => encodeURIComponent(safeDecodeSegment(value));
 
-const normalizePathname = (pathname: string) => {
-  const trimmed = pathname.replace(/^\/+|\/+$/g, "");
+const routeParams = [
+  {
+    kind: "optional-catch-all",
+    syntax: /^\[\[\.\.\.(.+)\]\]$/,
+    prefix: OPTIONAL_CATCH_ALL_PREFIX,
+    pattern: "(?:/(.*))?",
+    priority: 1,
+  },
+  {
+    kind: "catch-all",
+    syntax: /^\[\.\.\.(.+)\]$/,
+    prefix: CATCH_ALL_PREFIX,
+    pattern: "/(.+)",
+    priority: 2,
+  },
+  {
+    kind: "dynamic",
+    syntax: /^\[(.+)\]$/,
+    prefix: DYNAMIC_PREFIX,
+    pattern: "/([^/]+)",
+    priority: 3,
+  },
+] as const;
 
-  return trimmed ? `/${trimmed}` : "/";
+const parseRouteParam = (segment: string) => {
+  for (const param of routeParams) {
+    const match = param.syntax.exec(segment);
+    if (match) return { ...param, name: match[1] };
+  }
 };
 
-const getSegmentPriority = (segment: string) => {
-  if (/^\[\[\.\.\.(.+)\]\]$/.test(segment)) return 1;
-  if (/^\[\.\.\.(.+)\]$/.test(segment)) return 2;
-  if (/^\[(.+)\]$/.test(segment)) return 3;
-
-  return 4;
-};
-
-const compareRoutePriority = (
-  left: Pick<ProcedureRouteContract, "pathname">,
-  right: Pick<ProcedureRouteContract, "pathname">,
-) => {
-  const leftSegments = normalizePathname(left.pathname).split("/").filter(Boolean);
-  const rightSegments = normalizePathname(right.pathname).split("/").filter(Boolean);
-  const maxLength = Math.max(leftSegments.length, rightSegments.length);
-
-  for (let index = 0; index < maxLength; index++) {
-    const leftSegment = leftSegments[index];
-    const rightSegment = rightSegments[index];
-
-    if (leftSegment === undefined) return 1;
-    if (rightSegment === undefined) return -1;
-
-    const priorityDiff = getSegmentPriority(rightSegment) - getSegmentPriority(leftSegment);
-    if (priorityDiff !== 0) {
-      return priorityDiff;
-    }
+const compareRoutePriority = (left: readonly number[], right: readonly number[]) => {
+  for (let index = 0; index < Math.min(left.length, right.length); index++) {
+    const difference = right[index] - left[index];
+    if (difference) return difference;
   }
 
-  return 0;
+  return right.length - left.length;
 };
 
-const createRouteMatcher = (pathname: string) => {
-  const match = createRouteParamsMatcher(pathname);
-
-  return (input: string) => match(input) !== null;
-};
-
-const createRouteParamsMatcher = (pathname: string) => {
-  const params: Array<{ name: string; kind: "dynamic" | "catch-all" | "optional-catch-all" }> = [];
-  const segments = normalizePathname(pathname).split("/").filter(Boolean);
-  const pattern =
-    segments.length === 0
-      ? "/"
-      : segments.reduce((acc, segment) => {
-          const optionalCatchAll = /^\[\[\.\.\.(.+)\]\]$/.exec(segment);
-          if (optionalCatchAll) {
-            params.push({ name: optionalCatchAll[1], kind: "optional-catch-all" });
-
-            return `${acc}(?:/(.*))?`;
-          }
-
-          const catchAll = /^\[\.\.\.(.+)\]$/.exec(segment);
-          if (catchAll) {
-            params.push({ name: catchAll[1], kind: "catch-all" });
-
-            return `${acc}/(.+)`;
-          }
-
-          const dynamic = /^\[(.+)\]$/.exec(segment);
-          if (dynamic) {
-            params.push({ name: dynamic[1], kind: "dynamic" });
-
-            return `${acc}/([^/]+)`;
-          }
-
-          return `${acc}/${escapeRegex(normalizeSegment(segment))}`;
-        }, "");
-  const matcher = new RegExp(`^${pattern}(?:/)?$`);
-
-  return (input: string): RpcTestRouteParams | null => {
-    // Normalize segments separately so encoded slashes remain inside their segment.
-    const match = matcher.exec(input.split("/").map(normalizeSegment).join("/"));
+const compileRoute = <T extends Pick<ProcedureRouteContract, "pathname">>(route: T) => {
+  const params: NonNullable<ReturnType<typeof parseRouteParam>>[] = [];
+  const priority: number[] = [];
+  let prefix = "";
+  let suffix = "";
+  let pattern = "";
+  for (const segment of route.pathname.split("/").filter(Boolean)) {
+    const param = parseRouteParam(segment);
+    priority.push(param?.priority ?? 4);
+    if (param) {
+      params.push(param);
+      suffix = "";
+      pattern += param.pattern;
+    } else {
+      const normalized = normalizeSegment(segment);
+      if (!params.length) prefix += "/" + normalized;
+      else suffix += "/" + normalized;
+      pattern += "/" + escapeRegex(normalized);
+    }
+  }
+  const matcher = new RegExp(`^${pattern || "/"}(?:/)?$`);
+  const matchParams = (input: string): RpcTestRouteParams | null => {
+    const match = matcher.exec(input);
     if (!match) return null;
 
     const result: RpcTestRouteParams = Object.create(null);
@@ -233,33 +186,64 @@ const createRouteParamsMatcher = (pathname: string) => {
       }
 
       result[name] =
-        kind !== "dynamic"
-          ? captured
-              .split("/")
-              .map((segment) => safeDecode(segment))
-              .filter((segment): segment is string => segment !== undefined)
-          : (safeDecode(captured) ?? "");
+        kind === "dynamic"
+          ? safeDecodeSegment(captured)
+          : captured.split("/").map(safeDecodeSegment);
     }
 
     return result;
   };
+
+  return { route, prefix, suffix, priority, matchParams };
 };
 
-const searchParamsToPageObject = (searchParams: URLSearchParams): RpcTestRouteParams => {
-  const result: RpcTestRouteParams = Object.create(null);
-
-  for (const [key, value] of searchParams) {
-    const current = result[key];
-    if (current === undefined) {
-      result[key] = value;
-    } else if (Array.isArray(current)) {
-      current.push(value);
-    } else {
-      result[key] = [current, value];
-    }
+const createRouteLookup = <T extends Pick<ProcedureRouteContract, "pathname">>(
+  routes: readonly T[],
+  kind: "route" | "page",
+) => {
+  const groups = new Map<string, ReturnType<typeof compileRoute<T>>[]>();
+  let longestPrefix = 0;
+  for (const route of routes) {
+    const matcher = compileRoute(route);
+    longestPrefix = Math.max(longestPrefix, matcher.prefix.length);
+    const group = groups.get(matcher.prefix);
+    if (group) group.push(matcher);
+    else groups.set(matcher.prefix, [matcher]);
+  }
+  for (const group of groups.values()) {
+    group.sort((a, b) => compareRoutePriority(a.priority, b.priority));
   }
 
-  return result;
+  return (pathname: string) => {
+    // Normalize segments separately so encoded slashes remain inside their segment.
+    const input = pathname.split("/").map(normalizeSegment).join("/");
+    const end = input.endsWith("/") ? input.length - 1 : input.length;
+    // A longer static prefix always wins. A mismatch after it can still fall
+    // back to a dynamic segment or catch-all at an earlier boundary.
+    // Skip arbitrarily long catch-all tails before looking up any prefixes.
+    let prefix =
+      input.length > longestPrefix ? input.slice(0, input.lastIndexOf("/", longestPrefix)) : input;
+    while (true) {
+      let best: { route: T; params: RpcTestRouteParams; priority: number[] } | undefined;
+      for (const { route, suffix, priority, matchParams } of groups.get(prefix) ?? []) {
+        if (best && compareRoutePriority(best.priority, priority) !== 0) break;
+        // Routes such as /users/[id]/settings can share a large prefix group.
+        if (suffix && !input.endsWith(suffix, end)) continue;
+        const params = matchParams(input);
+        if (!params) continue;
+        if (best) {
+          throw new Error(
+            `Multiple rpc4next test pages matched "${pathname}". Use createRpcTestPageFileClient to select a page.`,
+          );
+        }
+        best = { route, params, priority };
+        if (kind === "route") break;
+      }
+      if (best || !prefix) return best;
+
+      prefix = prefix.slice(0, prefix.lastIndexOf("/"));
+    }
+  };
 };
 
 const getInputUrl = (input: RequestInfo | URL, baseUrl = DEFAULT_TEST_BASE_URL) => {
@@ -292,7 +276,8 @@ const getRequestMethod = (input: RequestInfo | URL, init?: RequestInit) => {
 };
 
 const resolveRouteParams = async (
-  route: Pick<RpcTestRoute, "pathname" | "params">,
+  route: Pick<RpcTestRoute, "params">,
+  inferredParams: RpcTestRouteParams,
   request: NextRequest,
   url: URL,
 ): Promise<RpcTestRouteParams> => {
@@ -300,13 +285,14 @@ const resolveRouteParams = async (
     return route.params({ request, url });
   }
 
-  if (route.params && Object.keys(route.params).length > 0) {
+  if (
+    route.params &&
+    (Object.keys(route.params).length > 0 || Object.keys(inferredParams).length === 0)
+  ) {
     return route.params;
   }
 
-  const inferredParams = createRouteParamsMatcher(route.pathname)(url.pathname) ?? {};
-
-  return route.params && Object.keys(inferredParams).length === 0 ? route.params : inferredParams;
+  return inferredParams;
 };
 
 /**
@@ -321,10 +307,7 @@ export const createRpcTestClient = (<T extends RpcGeneratedPathStructure>(
   routes: readonly RpcTestRoute[],
   options?: RpcTestClientOptions,
 ) => {
-  const matchers = [...routes].sort(compareRoutePriority).map((route) => ({
-    route,
-    match: createRouteMatcher(route.pathname),
-  }));
+  const lookup = createRouteLookup(routes, "route");
   const testFetch: typeof fetch = async (input, init) => {
     const url = new URL(getInputUrl(input));
     const method = getRequestMethod(input, init);
@@ -332,47 +315,32 @@ export const createRpcTestClient = (<T extends RpcGeneratedPathStructure>(
       return new Response("Method Not Allowed", { status: 405 });
     }
 
-    for (const matcher of matchers) {
-      const matched = matcher.match(url.pathname);
-      if (!matched) {
-        continue;
-      }
+    const match = lookup(url.pathname);
+    if (!match) return new Response("Not Found", { status: 404 });
 
-      const routeModule = await matcher.route.load();
-      const handler = routeModule[method as HttpMethod];
-      if (!handler) {
-        const allowedMethods = matcher.route.methods.filter(
-          (allowedMethod) => routeModule[allowedMethod],
-        );
+    const { route, params } = match;
+    const routeModule = await route.load();
+    const handler = routeModule[method as HttpMethod];
+    if (!handler) {
+      const allowedMethods = route.methods.filter((allowedMethod) => routeModule[allowedMethod]);
 
-        return new Response("Method Not Allowed", {
-          status: 405,
-          headers: allowedMethods.length ? { Allow: allowedMethods.join(", ") } : undefined,
-        });
-      }
-
-      const request = createNextRequest(input, init);
-
-      return handler(request, {
-        params: resolveRouteParams(matcher.route, request, url),
+      return new Response("Method Not Allowed", {
+        status: 405,
+        headers: allowedMethods.length ? { Allow: allowedMethods.join(", ") } : undefined,
       });
     }
 
-    return new Response("Not Found", { status: 404 });
+    const request = createNextRequest(input, init);
+
+    return handler(request, {
+      params: resolveRouteParams(route, params, request, url),
+    });
   };
   const { baseUrl = DEFAULT_TEST_BASE_URL, ...clientOptions } = options ?? {};
 
-  if (clientOptions.cookieMode !== "explicit") {
-    return createRpcClient<T>(baseUrl, {
-      ...clientOptions,
-      cookieMode: "managed",
-      fetch: testFetch,
-    });
-  }
-
   return createRpcClient<T>(baseUrl, {
     ...clientOptions,
-    cookieMode: "explicit",
+    cookieMode: clientOptions.cookieMode === "explicit" ? "explicit" : "managed",
     fetch: testFetch,
   });
 }) as {
@@ -395,40 +363,24 @@ const createRpcTestPageRenderDispatcher = (
   options: RpcTestPageRendererOptions = {},
 ) => {
   const { baseUrl = DEFAULT_TEST_BASE_URL } = options;
-  const matchers = [...pages].sort(compareRoutePriority).map((page) => ({
-    page,
-    match: createRouteMatcher(page.pathname),
-  }));
+  const lookup = createRouteLookup(pages, "page");
 
   return async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(getInputUrl(input, baseUrl));
+    const match = lookup(url.pathname);
+    if (!match) throw new Error(`No rpc4next test page matched "${url.pathname}".`);
 
-    const candidates = matchers.filter((matcher) => matcher.match(url.pathname));
-    const best = candidates[0];
-    const matches = best
-      ? candidates.filter((candidate) => compareRoutePriority(best.page, candidate.page) === 0)
-      : [];
-    const selected = matches;
-    if (selected.length > 1) {
-      throw new Error(
-        `Multiple rpc4next test pages matched "${url.pathname}". Use createRpcTestPageFileClient to select a page.`,
-      );
-    }
-    for (const matcher of selected) {
-      const request = createNextRequest(input, init, baseUrl);
-      const params = await resolveRouteParams(matcher.page, request, url);
-      const searchParams = searchParamsToPageObject(url.searchParams);
-      const pageModule = await matcher.page.load();
+    const request = createNextRequest(input, init, baseUrl);
+    const params = await resolveRouteParams(match.route, match.params, request, url);
+    const searchParams = searchParamsToObject<RpcTestRouteParams>(url.searchParams);
+    const pageModule = await match.route.load();
 
-      return runWithRpcPageTestRequest(request, () =>
-        pageModule.default({
-          params: Promise.resolve(params),
-          searchParams: Promise.resolve(searchParams),
-        }),
-      );
-    }
-
-    throw new Error(`No rpc4next test page matched "${url.pathname}".`);
+    return runWithRpcPageTestRequest(request, () =>
+      pageModule.default({
+        params: Promise.resolve(params),
+        searchParams: Promise.resolve(searchParams),
+      }),
+    );
   };
 };
 
@@ -521,10 +473,10 @@ export const createRpcTestPageFileClient = <const T extends readonly PageFileEnt
         const dynamicKeys: string[] = [];
         const dynamicIndexes = new Set<number>();
         const paths = segments.map((segment, index) => {
-          const match = /^(\[\[\.\.\.(.+)\]\]|\[\.\.\.(.+)\]|\[(.+)\])$/.exec(segment);
-          if (!match) return segment;
-          const name = match[2] ?? match[3] ?? match[4];
-          const key = `${match[2] ? "_____" : match[3] ? "___" : "_"}${encodeRouteParamName(name)}`;
+          const param = parseRouteParam(segment);
+          if (!param) return segment;
+          const { name, prefix } = param;
+          const key = prefix + encodeRouteParamName(name);
           dynamicKeys.push(key);
           dynamicIndexes.add(index + 1);
           params[key] = input?.params?.[name];
