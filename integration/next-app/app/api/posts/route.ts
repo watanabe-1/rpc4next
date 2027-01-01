@@ -10,6 +10,7 @@ const bodySchema = z.object({
 export const { POST } = appRouteProcedure
   .forRoute(routeContract)
   .json(bodySchema)
+  .output(z.object({ ok: z.literal(true), title: z.string() }))
   .handle(async ({ json }) => ({
     status: 201,
     body: {

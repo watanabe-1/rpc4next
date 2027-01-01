@@ -19,6 +19,15 @@ export const { GET } = appRouteProcedure
   })
   .params(paramsSchema)
   .query(querySchema)
+  .output(
+    z.object({
+      ok: z.literal(true),
+      userId: z.string(),
+      includePosts: z.boolean(),
+      source: z.literal("procedure-contract"),
+      requestId: z.string(),
+    }),
+  )
   .use(async ({ params }) => ({
     ctx: {
       requestId: "procedure-ctx",
