@@ -1024,14 +1024,8 @@ import type { InputTarget, RouteOnError, RouteValidationErrorHandler } from "rpc
 
 export const appRpcErrors = defineRpcErrors({});
 
-export const getErrorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
-
-export const routeOnError = ((error, { response }) => {
-  console.error("[rpc4next] Unexpected procedure error", {
-    message: getErrorMessage(error),
-    error,
-  });
+export const routeOnError = ((_error, { response }) => {
+  console.error("[rpc4next] Unexpected procedure error");
 
   return response.error("INTERNAL_SERVER_ERROR", {
     message: "Internal server error",
@@ -1463,18 +1457,12 @@ import { createRouteProcedure, procedure, type RouteOnError } from "rpc4next/ser
 
 import { routeContract } from "./route-contract";
 
-const getErrorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
-
 const onError = ((error, { response }) => {
   if (error instanceof Response) {
     return error;
   }
 
-  console.error("[rpc4next] Unexpected procedure error", {
-    message: getErrorMessage(error),
-    error,
-  });
+  console.error("[rpc4next] Unexpected procedure error");
 
   return response.error("INTERNAL_SERVER_ERROR", {
     message: "Internal server error",

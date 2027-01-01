@@ -14,6 +14,7 @@ import { generatePathStructure } from "../core/generate-path-structure.js";
 import {
   assertNotNextReservedFile,
   generatedTargetKey,
+  statOutputTarget,
   validateGeneratedTargets,
 } from "../core/generated-file-safety.js";
 import { isPathWithin, toPosixPath } from "../core/path-utils.js";
@@ -96,7 +97,8 @@ const validateInitTargets = (config: InitConfig, force = false) => {
     const key = generatedTargetKey(realPath);
     if (targetKeys.has(key)) throw new Error(`Init target collision at ${target}.`);
     targetKeys.add(key);
-    if (fs.existsSync(target) && !fs.statSync(target).isFile()) {
+    const stat = statOutputTarget(target);
+    if (stat && !stat.isFile()) {
       throw new Error(`Init target ${target} must be a file.`);
     }
     if (baseDir === "src/app" && isPathWithin(target, "app")) {
