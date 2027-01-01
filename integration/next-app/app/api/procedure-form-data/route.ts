@@ -19,7 +19,10 @@ export const { POST } = appRouteProcedure
             ALLOWED_AVATAR_TYPES.includes(file.type as (typeof ALLOWED_AVATAR_TYPES)[number]),
           "Avatar file type is not supported.",
         ),
-      tags: z.array(z.string().min(1).max(40)).max(10).optional(),
+      tags: z.preprocess(
+        (value) => (value === undefined || Array.isArray(value) ? value : [value]),
+        z.array(z.string().min(1).max(40)).max(10).optional(),
+      ),
     }),
   )
   .handle(async ({ formData }) => ({
