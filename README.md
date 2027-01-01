@@ -788,9 +788,13 @@ check without rewriting the generated files or the OpenAPI document.
 Next.js can still update its cache and project files during startup.
 
 Use string path and query parameters, or a string array for a Next.js catch-all.
+OpenAPI export supports path parameter names containing ASCII letters, digits,
+underscores and hyphens.
 JSON bodies can include numbers, booleans, strings, arrays and nested objects.
 To document an error body, pass `{ description, schema }` instead of a description
 string for its status. Schemas require Standard JSON Schema conversion.
+The exporter rejects Zod input coercion and `.catch()` fallbacks because their
+JSON Schema can exclude values the handler accepts.
 These declarations do not change runtime behavior.
 
 Pass `onDiagnostics({ excluded, incomplete }) { /* review locally */ }` in the
@@ -1406,6 +1410,9 @@ export const { GET } = guardedRouteProcedure
 
 Returning `{ ctx: ... }` from middleware shallow-merges its properties into the
 context available to later middleware, the final handler, and page renderers.
+Use a plain object for `ctx`. The merge copies only enumerable own properties.
+Nest arrays and class instances under a key such as `ctx: { session: new Session() }`
+to preserve their methods.
 Distinct keys are retained; matching keys are replaced by the later value,
 including nested objects. For example, replacing `user: { id: "old" }` with
 `user: { name: "new" }` leaves only `user.name`. Numeric keys and their string

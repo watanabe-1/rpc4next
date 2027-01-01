@@ -45,6 +45,14 @@ describe("OpenAPI wire schema conversion", () => {
     expect(() => convert(z.object({ value: z.date() }), "output")).toThrow(/date/i);
   });
 
+  it("rejects Zod catch inputs whose fallback accepts values outside the wire schema", () => {
+    const schema = z.object({ title: z.string().catch("fallback") });
+    expect(schema.parse({ title: 42 })).toEqual({ title: "fallback" });
+    expect(() => convert(schema, "input")).toThrow("Unsupported input schema with catch");
+    expect(() => convert(z.array(schema), "input")).toThrow(/catch/);
+    expect(convert(schema, "output")).toMatchObject({ properties: { title: { type: "string" } } });
+  });
+
   it("checks the input object before transforms", () => {
     const coerced = z.object({ flag: z.coerce.boolean() }).transform((value) => value);
     const strict = z.object({ flag: z.boolean() }).transform((value) => value);

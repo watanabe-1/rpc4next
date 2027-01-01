@@ -215,6 +215,9 @@ export const runCli = (argv: string[], logger: Logger = createLogger()) => {
       process.exit(0);
     }
 
+    if (positionals.length > 2) {
+      throw new Error("Too many arguments. Expected <baseDir> <outputPath>.");
+    }
     const config = loadCliConfig();
     const baseDir = positionals[0] ?? config.baseDir;
     const outputPath = positionals[1] ?? config.outputPath;

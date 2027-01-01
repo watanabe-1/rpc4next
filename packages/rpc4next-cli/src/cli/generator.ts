@@ -89,7 +89,7 @@ export type GenerationOptions = {
   logger: Logger;
 };
 
-function* staleParamsFiles(
+export function* staleParamsFiles(
   baseDir: string,
   paramsFileName: string,
   protectedFilePaths: Set<string>,
