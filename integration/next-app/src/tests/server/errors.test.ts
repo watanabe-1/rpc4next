@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { POST } from "../../../app/api/posts/route";
 import { GET } from "../../../app/api/users/[userId]/route";
@@ -171,14 +171,19 @@ describe("Route validation and error handling", () => {
     });
   });
 
-  it("normalizes invalid procedure output as an INTERNAL_SERVER_ERROR envelope", async () => {
+  it("normalizes invalid procedure output as an INTERNAL_SERVER_ERROR envelope", async ({
+    onTestFinished,
+  }) => {
     const { GET: procedureInvalidOutputGet } =
       await import("../../../app/api/procedure-invalid-output/route");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => log.mockRestore());
     const response = await procedureInvalidOutputGet(
       new NextRequest("http://127.0.0.1:3000/api/procedure-invalid-output"),
       { params: Promise.resolve({}) },
     );
 
+    expect(log.mock.calls).toEqual([["[rpc4next] Unexpected procedure error"]]);
     expect(response.status).toBe(500);
     expect(response.headers.get("content-type")).toContain("application/json");
     await expect(response.json()).resolves.toMatchObject({

@@ -27,6 +27,24 @@ export const generatedTargetKey = (filePath: string): string => {
   return process.platform === "win32" ? resolvedPath.toLowerCase() : resolvedPath;
 };
 
+export const statOutputTarget = (filePath: string) => {
+  const stat = fs.statSync(filePath, { bigint: true, throwIfNoEntry: false });
+  if (stat) return stat;
+
+  // A missing target may sit below an unresolved directory link.
+  let current = path.resolve(filePath);
+  while (!fs.existsSync(current)) {
+    if (fs.lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      throw new Error(`Generation target collision at ${current}: unresolved symbolic link.`);
+    }
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+
+  return undefined;
+};
+
 export const validateGeneratedTargets = (filePaths: string[]): Set<string> => {
   const targets = new Set<string>();
   const existingTargets = new Map<string, string>();
@@ -41,7 +59,7 @@ export const validateGeneratedTargets = (filePaths: string[]): Set<string> => {
     }
     targets.add(key);
 
-    const stat = fs.statSync(filePath, { bigint: true, throwIfNoEntry: false });
+    const stat = statOutputTarget(filePath);
     if (stat) {
       const identity = `${stat.dev}:${stat.ino}`;
       const previousTarget = existingTargets.get(identity);
@@ -53,7 +71,7 @@ export const validateGeneratedTargets = (filePaths: string[]): Set<string> => {
       existingTargets.set(identity, filePath);
     }
 
-    if (fs.existsSync(filePath) && !isGeneratedFile(filePath)) {
+    if (stat && !isGeneratedFile(filePath)) {
       throw new Error(
         `Generation target collision at ${filePath}: existing file lacks the exact rpc4next generated marker on the first line.`,
       );

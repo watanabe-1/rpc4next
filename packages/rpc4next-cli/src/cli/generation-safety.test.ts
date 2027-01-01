@@ -61,6 +61,20 @@ describe("generation target safety", () => {
     cleanupTempDir(tmpDir);
   });
 
+  it.each(["linked", "linked/nested/routes.ts"])(
+    "rejects unresolved links in %s before writing any output",
+    (manifest) => {
+      fs.symlinkSync(path.join(tmpDir, "missing"), path.join(tmpDir, "linked"), "junction");
+      const write = vi.spyOn(fs, "writeFileSync");
+
+      expect(handleCli("app", "rpc.ts", { testManifestOutputPath: manifest }, logger)).toBe(1);
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining("unresolved symbolic link"),
+      );
+      expect(write).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([undefined, "test/generated/routes.ts"])(
     "creates missing nested output parents with manifest %s",
     (testManifestOutputPath) => {
