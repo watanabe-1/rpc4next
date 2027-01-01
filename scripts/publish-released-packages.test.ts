@@ -42,6 +42,28 @@ describe("publishReleasedPackages", () => {
     fs.rmSync(repoRoot, { recursive: true, force: true });
   });
 
+  it.each([
+    "01.2.3",
+    "1.2.3-01",
+    "1.2.3-beta.01",
+    "1.2.3-a..b",
+    "1.2.3+a.",
+    "9007199254740992.0.0",
+  ])("rejects %s before any registry access", async (version) => {
+    writeJson("packages/b/package.json", { name: "b", version });
+    writeJson(".github/release-please/.release-please-manifest.json", {
+      "packages/a": "1.0.0",
+      "packages/b": version,
+    });
+    const fetch = vi.fn<Lookup>();
+    const publish = vi.fn<Publish>();
+    await expect(
+      publishReleasedPackages({ repoRoot, pathsReleased, fetch, publish }),
+    ).rejects.toThrow("Invalid release package metadata");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+  });
+
   it("resumes a partial publication by skipping the version already published", async () => {
     const published = new Set<string>();
     const fetch = vi.fn<Lookup>(async (url: string) => {

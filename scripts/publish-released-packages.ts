@@ -4,6 +4,23 @@ import path from "node:path";
 
 const registry = "https://registry.npmjs.org/";
 
+function isReleaseVersion(version: string) {
+  if (version.length > 256) return false;
+  const match =
+    /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(
+      version,
+    );
+  if (!match || match[0] !== version) return false;
+  const hasLeadingZero = (part: string) => /^0\d+$/.test(part);
+
+  return (
+    match
+      .slice(1, 4)
+      .every((part) => !hasLeadingZero(part) && Number.isSafeInteger(Number(part))) &&
+    !match[4]?.split(".").some(hasLeadingZero)
+  );
+}
+
 type Options = {
   repoRoot: string;
   pathsReleased: string;
@@ -47,7 +64,7 @@ export async function publishReleasedPackages(options: Options) {
       !/^[a-z0-9][a-z0-9._-]*$/.test(pkg.name) ||
       pkg.name !== config.packages[p]["package-name"] ||
       typeof pkg.version !== "string" ||
-      !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(pkg.version) ||
+      !isReleaseVersion(pkg.version) ||
       !Object.hasOwn(manifest, p) ||
       pkg.version !== manifest[p] ||
       (pkg.publishConfig?.registry !== undefined && pkg.publishConfig.registry !== registry) ||
