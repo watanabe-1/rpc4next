@@ -208,6 +208,41 @@ describe("handleInitCommand", () => {
     },
   );
 
+  it("previews stale contract removal without deleting or listing handwritten files", () => {
+    const generated = ROUTE_CONTRACT_GENERATED_MARKER + "\n";
+    writeTree(process.cwd(), {
+      app: {
+        old: { "route-contract.ts": generated },
+        other: { "route-contract.ts": "export {};" },
+      },
+    });
+    expect(handleInitCommand({ force: true, dryRun: true }, logger)).toBe(0);
+    expect(logger.info).toHaveBeenCalledWith("dry-run remove app/old/route-contract.ts");
+    expect(logger.info).not.toHaveBeenCalledWith("dry-run remove app/other/route-contract.ts");
+    expect(fs.readFileSync("app/old/route-contract.ts", "utf8")).toBe(generated);
+  });
+
+  it("previews contracts and the manifest only when generation will run", () => {
+    writeTree(process.cwd(), {
+      app: { api: { "route.ts": "export const GET = () => Response.json({});" } },
+    });
+    readNextRouteTable.mockReturnValue(
+      routeTable(process.cwd(), [{ pathname: "/api", file: "app/api/route.ts" }]),
+    );
+    expect(handleInitCommand({ dryRun: true }, logger)).toBe(0);
+    expect(logger.info).toHaveBeenCalledWith("dry-run app/api/route-contract.ts");
+    expect(logger.info).toHaveBeenCalledWith("dry-run src/generated/rpc-test-manifest.ts");
+    expect(fs.readdirSync("app/api")).toEqual(["route.ts"]);
+    expect(fs.existsSync("src")).toBe(false);
+
+    expect(handleInitCommand({}, logger)).toBe(0);
+    logger.info.mockClear();
+    expect(handleInitCommand({ dryRun: true }, logger)).toBe(0);
+    expect(logger.info).toHaveBeenCalledWith("skipped src/generated/rpc.ts");
+    expect(logger.info).toHaveBeenCalledWith("skipped rpc4next.config.json");
+    expect(logger.info).not.toHaveBeenCalledWith("dry-run app/api/route-contract.ts");
+  });
+
   it("previews src/app without creating directories", () => {
     writeTree(process.cwd(), { src: { app: {} } });
     expect(handleInitCommand({ dryRun: true }, logger)).toBe(0);

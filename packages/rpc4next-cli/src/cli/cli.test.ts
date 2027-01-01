@@ -376,6 +376,14 @@ describe("runCli", () => {
     expect(exitSpy).toHaveBeenCalledWith(0);
   });
 
+  it.each(["", "--check"])("rejects extra generation paths with %s", (flag) => {
+    const handleCliSpy = vi.spyOn(cliHandler, "handleCli").mockResolvedValue(0);
+    runCli(["node", "cli", "app", "types.ts", "extra.ts", ...(flag ? [flag] : [])]);
+    expect(handleCliSpy).not.toHaveBeenCalled();
+    expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining("Too many arguments"));
+    expect(processExitSpy).toHaveBeenCalledWith(EXIT_FAILURE);
+  });
+
   it("exits with failure on unknown option", () => {
     const handleCliSpy = vi.spyOn(cliHandler, "handleCli").mockResolvedValue(0);
 
