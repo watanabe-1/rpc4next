@@ -100,23 +100,24 @@ const isSchema = (value: unknown, ancestors: unknown[] = []): value is Schema =>
   }
 };
 
-// Zod 4 reports the coerced type even for input, losing the accepted wire types.
-const coerces = (schema: unknown, seen = new Set<unknown>()): boolean => {
-  if (!record(schema) || !record(schema.def) || seen.has(schema)) return false;
+// Zod 4 can report narrower input types than the values accepted on the wire.
+const checkZodInput = (schema: unknown, seen = new Set<unknown>()): void => {
+  if (!record(schema) || !record(schema.def) || seen.has(schema)) return;
   seen.add(schema);
   const { coerce, innerType, shape, element, in: input, out, type } = schema.def;
+  if (coerce === true) throw new Error("Unsupported input schema with coercion");
+  if (type === "catch") throw new Error("Unsupported input schema with catch fallback");
   // Follow the same cached lazy target and preprocess side as Zod's input converter.
-  if (type === "lazy" && record(schema._zod)) return coerces(schema._zod.innerType, seen);
+  if (type === "lazy" && record(schema._zod)) return checkZodInput(schema._zod.innerType, seen);
   if (type === "pipe" && record(input) && record(input.def) && input.def.type === "transform")
-    return coerces(out, seen);
+    return checkZodInput(out, seen);
 
-  return (
-    coerce === true ||
-    coerces(innerType, seen) ||
-    coerces(element, seen) ||
-    coerces(input, seen) ||
-    (record(shape) && Object.values(shape).some((field) => coerces(field, seen)))
-  );
+  checkZodInput(innerType, seen);
+  checkZodInput(element, seen);
+  checkZodInput(input, seen);
+  if (record(shape)) {
+    for (const field of Object.values(shape)) checkZodInput(field, seen);
+  }
 };
 
 /** Project only the supported wire subset, rejecting lossy or unconstrained schemas. */
@@ -133,9 +134,7 @@ export function convert(schema: unknown, direction: Direction): Schema {
   if (standard?.version !== 1 || typeof standard.jsonSchema?.[direction] !== "function") {
     throw new Error(`Missing Standard JSON Schema ${direction} converter`);
   }
-  if (direction === "input" && standard.vendor === "zod" && coerces(schema)) {
-    throw new Error("Unsupported input schema with coercion");
-  }
+  if (direction === "input" && standard.vendor === "zod") checkZodInput(schema);
   const result = standard.jsonSchema[direction]({ target: "draft-2020-12" });
   if (!isSchema(result)) {
     throw new Error(
