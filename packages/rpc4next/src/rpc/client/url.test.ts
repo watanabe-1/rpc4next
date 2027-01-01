@@ -3,6 +3,25 @@ import { describe, expect, it } from "vitest";
 import { createUrl } from "./url";
 
 describe("createUrl", () => {
+  it("omits the query delimiter when no entries are serialized", () => {
+    const build = createUrl(["", "docs"], {}, []);
+    expect(build({ query: { ids: [] } }).path).toBe("/docs");
+    expect(build({ query: { ids: [] }, hash: "top" }).path).toBe("/docs#top");
+    expect(build({ query: { ids: [], q: "" } }).path).toBe("/docs?q=");
+  });
+
+  it("isolates bound catch-all params from caller and result mutations", () => {
+    const ids = ["a"];
+    const build = createUrl(["", "docs", "___ids"], { ___ids: ids }, ["___ids"]);
+    const first = build();
+    const params = first.params as unknown as { ids: string[] };
+    params.ids.push("b");
+    expect(ids).toEqual(["a"]);
+    params.ids = [];
+    ids.push("c");
+    expect(build()).toMatchObject({ path: "/docs/a", params: { ids: ["a"] } });
+  });
+
   it("normalizes numeric result params without mutating input params or repeated builds", () => {
     const params = { _id: 42 };
     const build = createUrl(["", "users", "_id"], params, ["_id"]);
@@ -384,11 +403,18 @@ describe("createUrl", () => {
     expect(result.relativePath).toBe("/patterns/report_____");
   });
 
-  it("does not decode an encoded slash in a static segment into a path separator", () => {
-    const result = createUrl(["https://example.com", "patterns", "%2F"], {}, [])();
+  it.each([
+    ["%2F", "/"],
+    ["%2Fa", "/a"],
+    ["a%2F", "a/"],
+    ["a%2F%2Fb", "a//b"],
+    ["a%2Fb", "a/b"],
+  ] as const)("preserves decoded slashes in pathname for %s", (segment, decoded) => {
+    const result = createUrl(["https://example.com", "patterns", segment], {}, [])();
 
-    expect(result.relativePath).toBe("/patterns/%2F");
-    expect(result.path).toBe("https://example.com/patterns/%2F");
+    expect(result.relativePath).toBe(`/patterns/${segment}`);
+    expect(result.path).toBe(`https://example.com/patterns/${segment}`);
+    expect(result.pathname).toBe(`/patterns/${decoded}`);
   });
 
   it("does not decode an encoded question mark in a static segment into a query marker", () => {

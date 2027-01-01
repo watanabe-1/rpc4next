@@ -60,7 +60,7 @@ const createProxy = <T>(
       // Note: we keep the dynamic placeholder in `paths`.
       // The `handler` should substitute using `params`.
       const nextParams: PathParamsInput = Object.assign(Object.create(null), state.params, {
-        [lastKey ?? lastPath]: value,
+        [lastKey ?? lastPath]: Array.isArray(value) ? [...value] : value,
       });
 
       return createProxy(handler, options, {
