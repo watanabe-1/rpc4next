@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { runCli as copyReleaseFiles } from "./copy-root-files.js";
 import { replaceWorkspaceDepsFromManifest } from "./replace-workspace-deps.js";
 
 type PackedPackage = {
@@ -461,6 +462,11 @@ const main = async () => {
         filter: (file) => path.basename(file) !== "node_modules",
       });
     }
+    for (const file of ["README.md", "LICENSE"]) {
+      fs.copyFileSync(path.join(repoRoot, file), path.join(stageDir, file));
+    }
+    copyReleaseFiles(stageDir);
+
     // npm pack does not rewrite workspace: URLs. Match publish.yml without
     // modifying the checkout, including when CI has already replaced them.
     replaceWorkspaceDepsFromManifest({ repoRoot: stageDir, manifestFile });
@@ -483,6 +489,12 @@ const main = async () => {
       }>(path.join(extractedPackageDir, "package.json"));
 
       assertExists(path.join(extractedPackageDir, "dist"));
+      if (packedPackage.name === "rpc4next" || packedPackage.name === "rpc4next-cli") {
+        const readme = fs.readFileSync(path.join(extractedPackageDir, "README.md"), "utf8");
+        if (readme !== fs.readFileSync(path.join(repoRoot, "README.md"), "utf8")) {
+          throw new Error(`${packedPackage.name} tarball README does not match the root guide`);
+        }
+      }
       if (packedPackage.name === "rpc4next-cli") {
         if (!packageJson.bin?.rpc4next) throw new Error("CLI tarball is missing its rpc4next bin");
         assertExists(path.join(extractedPackageDir, packageJson.bin.rpc4next));

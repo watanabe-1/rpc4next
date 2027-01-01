@@ -1,18 +1,10 @@
 # rpc4next in a Next.js app
 
-Follow these examples through a real App Router project. To change the fixture or run its regression tests, see [Testing the Next.js integration](./TESTING.md).
-
-## From a route to a typed response
-
-1. **Read a user.** [GET /api/users/[userId]](./app/api/users/%5BuserId%5D/route.ts) takes `userId` from the path and `includePosts` from the query. Follow the chain from `.forRoute(routeContract)` through validation to `.handle(...).get()`. In the [interactive walkthrough](./app/_components/rpc-walkthrough.tsx), toggle **Include posts** to preview the URL with `$url()`. Select **Load user** to send the same query with `$get()`.
-2. **Create a post.** [POST /api/posts](./app/api/posts/route.ts) uses `.json(...)` to validate the title and `.output(...)` to check the response body before returning status 201. Select **Create post** with an empty title to see a 400 validation error. Enter a title and try again. The example returns the title without saving it. [Explicit output](./app/api/explicit-output/route.ts) shows the same check with `response.json(...)`.
-3. **Handle the response.** Follow the [user procedure](./app/api/procedure-contract/%5BuserId%5D/route.ts) into the [response handling page](<./app/(examples)/response-handling/page.tsx>). Check `response.ok` before calling `response.json()` so TypeScript knows when the body contains a user. The same page shows how to distinguish errors by status and code.
-
-For a new typed route, reuse [appRouteProcedure](./app/_rpc/route-procedure.ts) and import the generated `routeContract` beside the route. The [client](./src/lib/rpc-client.ts) uses the generated `PathStructure`. Both generated files update together.
+Try the [quick start](../../README.md#quick-start) in a working App Router project. The routes and configuration are already in this checkout. See [Testing the Next.js integration](./TESTING.md) for regression tests and fixture maintenance.
 
 ## Run the examples
 
-From the repository root, run the following commands and open [the home page](http://localhost:3000).
+From the repository root, install the dependencies, build the workspace packages, generate the RPC types and start Next.js.
 
 ```bash
 bun install
@@ -21,7 +13,25 @@ bun run integration:next-app:generate
 bun run integration:next-app:dev
 ```
 
-Server-side requests use [`RPC_ORIGIN`](./src/lib/server-rpc-origin.ts), which defaults to `http://127.0.0.1:3000`. Set it to the app's trusted origin when using another host or port.
+## From a route to a typed response
+
+Open [the home page](http://127.0.0.1:3000) and try the [interactive walkthrough](./app/_components/rpc-walkthrough.tsx).
+
+1. **Read a user.** Select **Load user**. Expect `200 OK · demo-user · includePosts=true`. Clear **Include posts** to preview the new URL with `$url()`. Select **Load user** again to send the query with `$get()`. The [GET handler](./app/api/users/%5BuserId%5D/route.ts) reads `userId` from the path and `includePosts` from the query.
+2. **Trigger a validation error.** Leave **Post title** blank and select **Create post**. The [POST handler](./app/api/posts/route.ts) validates the JSON with `.json(...)`. The browser checks `response.ok` before reading the body and displays `400 BAD_REQUEST: Enter a post title.`.
+3. **Retry with valid input.** Enter `My first post` and select **Create post** again. Expect `201 Created · My first post`. The handler checks the response with `.output(...)` and returns the title without saving it.
+4. **Explore other errors.** Follow **Handle typed responses** to see how the [server page](<./app/(examples)/response-handling/page.tsx>) calls a [user procedure](./app/api/procedure-contract/%5BuserId%5D/route.ts) and distinguishes [guarded route errors](#handle-known-errors) by status and code.
+
+## Choose a client origin
+
+Both clients use the generated `PathStructure`. The request destination depends on where the code runs.
+
+- **Browser.** The walkthrough passes `process.env.NEXT_PUBLIC_RPC_BASE_PATH ?? ""` to `createRpcClient<PathStructure>()`. This sends same-origin requests and includes the [configured base path](./next.config.ts) when present.
+- **Server.** The response handling page passes [`serverRpcOrigin()`](./src/lib/server-rpc-origin.ts). Set `RPC_ORIGIN` to the trusted app URL, including any base path, when it differs from `http://127.0.0.1:3000`.
+
+## Export OpenAPI 3.1
+
+Stop the dev server before exporting. Follow [the export and verification commands](./OPENAPI.md#run-the-fixture) to generate `.next/fixture.openapi.json` and compare it with a fresh export using `--check`. The [operation selection](./src/openapi.ts) covers `GET /api/procedure-contract/{userId}` from the response handling page and `POST /api/posts` from the walkthrough. Check `x-coverage` for excluded routes and incomplete responses.
 
 ## Find an example by task
 
@@ -37,7 +47,7 @@ Server-side requests use [`RPC_ORIGIN`](./src/lib/server-rpc-origin.ts), which d
 
 ### Share checks across routes
 
-The `rpc4next init` layout puts reusable procedures in the private `app/_rpc` folder. Start with `appRouteProcedure`. For a group of protected routes, define a shared preset that declares its inputs before using them.
+The `rpc4next init` layout puts reusable procedures in the private `app/_rpc` folder. For a new typed route, import [appRouteProcedure](./app/_rpc/route-procedure.ts) and the generated `routeContract` beside the route. Start with `.forRoute(routeContract)`, declare validation, then finish with `.handle(...).get()` or `.handle(...).post()`. For a group of protected routes, define a shared preset that declares its inputs before using them.
 
 The [guarded preset](./app/_rpc/guarded-route-procedure.ts) chains `.headers(schema).use(...)` so middleware receives typed headers. It returns `{ ctx: ... }` to pass the viewer, organization and trace ID to later checks and the handler. The demo headers simulate a viewer. Use your application's authentication mechanism to identify real users.
 
