@@ -64,6 +64,13 @@ describe("metadata watch lifecycle", () => {
     await vi.advanceTimersByTimeAsync(900);
     expect(generate).toHaveBeenCalledTimes(1);
   });
+  it("regenerates when the marker is only a prefix of the first line", async () => {
+    await vi.advanceTimersByTimeAsync(900);
+    writeTree(directory, { app: { "route.api.ts": `${ROUTE_CONTRACT_GENERATED_MARKER} example` } });
+    watcher.emit("all", "change", path.join(directory, "app", "route.api.ts"));
+    await vi.advanceTimersByTimeAsync(900);
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
   it("regenerates for source-only HTTP export changes", async () => {
     await vi.advanceTimersByTimeAsync(900);
     writeTree(directory, { app: { "route.api.ts": "export const POST = () => new Response();" } });
