@@ -254,6 +254,50 @@ describe("createRpcTestClient route priority", () => {
 });
 
 describe("createRpcTestPageClient", () => {
+  it.each(["", "/"])(
+    "resolves relative page URLs with base %j in both test clients",
+    async (baseUrl) => {
+      const pages = [
+        {
+          file: "photo",
+          pathname: "/photo/[id]",
+          load: loadTestPage(async ({ params }) => params),
+        },
+      ] as const;
+      const client = createRpcTestPageClient<TestPathStructure>(pages, { baseUrl });
+      const files = createRpcTestPageFileClient(pages, { baseUrl });
+
+      await expect(client.photo._id(42).$render()).resolves.toEqual({ id: "42" });
+      await expect(files.page("photo").$render({ params: { id: 42 } })).resolves.toEqual({
+        id: "42",
+      });
+    },
+  );
+
+  it("ignores inherited values for omitted optional page parameters", async () => {
+    const files = createRpcTestPageFileClient([
+      {
+        file: "docs",
+        pathname: "/docs/[id]/[[...parts]]",
+        load: loadTestPage(async ({ params }) => params),
+      },
+    ]);
+    const params: { id: string; parts?: string[] } = Object.create({ parts: ["inherited"] });
+    params.id = "one";
+
+    const render = files.page("docs").$render;
+    const _checkParams = () => {
+      // @ts-expect-error The optional catch-all does not make the parent id optional.
+      void render({ params: { parts: ["first"] } });
+      // @ts-expect-error Catch-all inputs must be arrays, even for a single segment.
+      void render({ params: { id: "one", parts: "first" } });
+    };
+    await expect(render({ params })).resolves.toEqual({
+      id: "one",
+      parts: undefined,
+    });
+  });
+
   it("reports equal priorities after normalizing a shared static prefix", async () => {
     const client = createRpcTestPageClient<TestPathStructure>([
       { pathname: "/%70hoto/[slug]", load: loadTestPage(() => "slug") },

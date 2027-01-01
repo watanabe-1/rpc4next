@@ -30,6 +30,8 @@ import type {
 } from "./types";
 import { createUrl, safeDecodeSegment } from "./url";
 
+export type { DynamicPathProxyAsFunction } from "./types";
+
 /** Dynamic params supplied to route handlers by `createRpcTestClient`. */
 export type RpcTestRouteParams = Record<string, string | string[] | undefined>;
 /** Resolves test-only route params from the request when pathname inference is not enough. */
@@ -246,19 +248,11 @@ const createRouteLookup = <T extends Pick<ProcedureRouteContract, "pathname">>(
   };
 };
 
-const getInputUrl = (input: RequestInfo | URL, baseUrl = DEFAULT_TEST_BASE_URL) => {
-  if (input instanceof Request) {
-    return input.url;
-  }
+// createUrl has already applied the client base. Resolve relative paths against the test origin.
+const getInputUrl = (input: RequestInfo | URL) =>
+  new URL(input instanceof Request ? input.url : input, DEFAULT_TEST_BASE_URL);
 
-  return new URL(input, baseUrl);
-};
-
-const createNextRequest = (
-  input: RequestInfo | URL,
-  init?: RequestInit,
-  baseUrl = DEFAULT_TEST_BASE_URL,
-) => {
+const createNextRequest = (input: Request | URL, init?: RequestInit) => {
   const nextInit: ConstructorParameters<typeof NextRequest>[1] = init
     ? {
         ...init,
@@ -266,9 +260,7 @@ const createNextRequest = (
       }
     : undefined;
 
-  return input instanceof Request
-    ? new NextRequest(input, nextInit)
-    : new NextRequest(new URL(input, baseUrl), nextInit);
+  return new NextRequest(input, nextInit);
 };
 
 const getRequestMethod = (input: RequestInfo | URL, init?: RequestInit) => {
@@ -309,7 +301,7 @@ export const createRpcTestClient = (<T extends RpcGeneratedPathStructure>(
 ) => {
   const lookup = createRouteLookup(routes, "route");
   const testFetch: typeof fetch = async (input, init) => {
-    const url = new URL(getInputUrl(input));
+    const url = getInputUrl(input);
     const method = getRequestMethod(input, init);
     if (!httpMethods.has(method)) {
       return new Response("Method Not Allowed", { status: 405 });
@@ -330,7 +322,7 @@ export const createRpcTestClient = (<T extends RpcGeneratedPathStructure>(
       });
     }
 
-    const request = createNextRequest(input, init);
+    const request = createNextRequest(input instanceof Request ? input : url, init);
 
     return handler(request, {
       params: resolveRouteParams(route, params, request, url),
@@ -358,19 +350,15 @@ export const createRpcTestClient = (<T extends RpcGeneratedPathStructure>(
   ): DynamicPathProxyAsFunction<T, "explicit"> | DynamicPathProxyAsFunction<T, "managed">;
 };
 
-const createRpcTestPageRenderDispatcher = (
-  pages: readonly RpcTestPage[],
-  options: RpcTestPageRendererOptions = {},
-) => {
-  const { baseUrl = DEFAULT_TEST_BASE_URL } = options;
+const createRpcTestPageRenderDispatcher = (pages: readonly RpcTestPage[]) => {
   const lookup = createRouteLookup(pages, "page");
 
-  return async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = new URL(getInputUrl(input, baseUrl));
+  return async (path: string, init?: RequestInit) => {
+    const url = getInputUrl(path);
     const match = lookup(url.pathname);
     if (!match) throw new Error(`No rpc4next test page matched "${url.pathname}".`);
 
-    const request = createNextRequest(input, init, baseUrl);
+    const request = createNextRequest(url, init);
     const params = await resolveRouteParams(match.route, match.params, request, url);
     const searchParams = searchParamsToObject<RpcTestRouteParams>(url.searchParams);
     const pageModule = await match.route.load();
@@ -396,7 +384,7 @@ export const createRpcTestPageClient = <T extends RpcGeneratedPathStructure>(
   options: RpcTestPageRendererOptions = {},
 ) => {
   const { baseUrl = DEFAULT_TEST_BASE_URL } = options;
-  const renderPage = createRpcTestPageRenderDispatcher(pages, { baseUrl });
+  const renderPage = createRpcTestPageRenderDispatcher(pages);
   const createPageClient = makeCreateRpc((key, context) => {
     if (key !== "$render") {
       return undefined;
@@ -450,17 +438,28 @@ type PageFileOptions<T extends PageFileEntry, P = PagePathParams<T["pathname"]>>
       : { query: PageFileQuery<T> });
 type PageFileArgs<T extends PageFileEntry, O = PageFileOptions<T>> =
   AllOptional<O> extends true ? [options?: O] : [options: O];
+type PageFileRenderer<T extends PageFileEntry> = (
+  ...args: PageFileArgs<T>
+) => Promise<Awaited<ReturnType<PageFileHandler<T>>>>;
+
+export type RpcTestPageFileClient<T extends readonly PageFileEntry[]> = {
+  page<const F extends T[number]["file"]>(
+    file: F,
+  ): {
+    $render: PageFileRenderer<Extract<T[number], { file: F }>>;
+  };
+};
 
 /** Creates a test client that selects a page by its generated manifest file identifier. */
 export const createRpcTestPageFileClient = <const T extends readonly PageFileEntry[]>(
   pages: T,
   options: RpcTestPageRendererOptions = {},
-) => ({
+): RpcTestPageFileClient<T> => ({
   page<const F extends T[number]["file"]>(file: F) {
     type Entry = Extract<T[number], { file: F }>;
     const page = pages.find((entry) => entry.file === file);
     if (!page) throw new Error(`No rpc4next test page file matched "${file}".`);
-    const render = createRpcTestPageRenderDispatcher([page as RpcTestPage], options);
+    const render = createRpcTestPageRenderDispatcher([page as RpcTestPage]);
 
     return {
       $render: (async (input?: {
@@ -479,7 +478,8 @@ export const createRpcTestPageFileClient = <const T extends readonly PageFileEnt
           const key = prefix + encodeRouteParamName(name);
           dynamicKeys.push(key);
           dynamicIndexes.add(index + 1);
-          params[key] = input?.params?.[name];
+          params[key] =
+            input?.params && Object.hasOwn(input.params, name) ? input.params[name] : undefined;
 
           return key;
         });
@@ -491,7 +491,7 @@ export const createRpcTestPageFileClient = <const T extends readonly PageFileEnt
         )({ query: input?.query } as UrlOptions);
 
         return render(url.path, input?.init);
-      }) as (...args: PageFileArgs<Entry>) => Promise<Awaited<ReturnType<PageFileHandler<Entry>>>>,
+      }) as PageFileRenderer<Entry>,
     };
   },
 });
