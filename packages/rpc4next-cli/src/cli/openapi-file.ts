@@ -10,8 +10,21 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isStringList = (value: unknown) =>
   Array.isArray(value) && value.every((entry) => typeof entry === "string");
 
-// Only replace documents with the structure and coverage metadata emitted by rpc4next.
-const parseDocument = (raw: string, source: string) => {
+// Only accept legacy coverage data when replacing a previous export.
+const hasMarker = (value: Record<string, unknown>, existing: boolean) => {
+  const legacy = value["x-coverage"];
+  if (legacy === undefined) return value["x-rpc4next"] === true;
+
+  return (
+    existing &&
+    !("x-rpc4next" in value) &&
+    isRecord(legacy) &&
+    isStringList(legacy.excluded) &&
+    isStringList(legacy.incomplete)
+  );
+};
+
+const parseDocument = (raw: string, source: string, existing = false) => {
   let value: unknown;
   try {
     value = JSON.parse(raw);
@@ -26,11 +39,9 @@ const parseDocument = (raw: string, source: string) => {
     typeof value.info.title !== "string" ||
     typeof value.info.version !== "string" ||
     !isRecord(value.paths) ||
-    !isRecord(value["x-coverage"]) ||
-    !isStringList(value["x-coverage"].excluded) ||
-    !isStringList(value["x-coverage"].incomplete)
+    !hasMarker(value, existing)
   ) {
-    throw new Error(`Expected an rpc4next OpenAPI 3.1 document with x-coverage in ${source}.`);
+    throw new Error(`Expected an rpc4next OpenAPI 3.1 document in ${source}.`);
   }
 
   return value;
@@ -57,7 +68,7 @@ const inspectOutput = (filename: string) => {
     throw new Error(`Expected a regular OpenAPI output file without links: ${target}`);
   }
   const current = stat ? fs.readFileSync(target, "utf8") : undefined;
-  if (current !== undefined) parseDocument(current, target);
+  if (current !== undefined) parseDocument(current, target, true);
 
   return { target, current };
 };

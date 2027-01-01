@@ -57,8 +57,9 @@ Init options:
 
 OpenAPI options:
   -o, --output <path>          Write openapi.json or *.openapi.json in the project
-  -c, --check                  Compare without writing the document
-  Requires Next.js instrumentation and an up-to-date RPC manifest.
+  -c, --check                  Check configured RPC files and compare the document
+  Set up Next.js instrumentation, then run next typegen and rpc4next first.
+  OpenAPI checks require baseDir and outputPath in rpc4next.config.json.
 
 Generation options:
   -w, --watch                  Regenerate on file changes
@@ -100,6 +101,34 @@ function extractParamsFile(args: string[]) {
   return { remaining, paramsFile };
 }
 
+async function runOpenApi(output: string, check: boolean, logger: Logger) {
+  if (check) {
+    const { baseDir, outputPath, paramsFile, testManifestOutputPath } = loadCliConfig();
+    if (!baseDir || !outputPath) {
+      throw new Error(
+        "Set baseDir and outputPath in rpc4next.config.json before running openapi --check.",
+      );
+    }
+    const status = handleCli(
+      baseDir,
+      outputPath,
+      {
+        watch: false,
+        check: true,
+        ...(paramsFile !== undefined ? { paramsFile } : {}),
+        ...(testManifestOutputPath !== undefined ? { testManifestOutputPath } : {}),
+      },
+      logger,
+    );
+    if (status !== EXIT_SUCCESS) {
+      throw new Error(
+        "RPC file check failed. Run next typegen and rpc4next before openapi --check.",
+      );
+    }
+  }
+  await exportOpenApi(output, check);
+}
+
 export const runCli = (argv: string[], logger: Logger = createLogger()) => {
   try {
     const userArgs = normalizeUserArgs(argv);
@@ -121,7 +150,7 @@ export const runCli = (argv: string[], logger: Logger = createLogger()) => {
         return process.exit(0);
       }
 
-      void exportOpenApi(values.output, values.check).then(
+      void runOpenApi(values.output, values.check, logger).then(
         () => {
           logger.success(
             `OpenAPI document ${values.check ? "is current" : "written"}: ${values.output}`,

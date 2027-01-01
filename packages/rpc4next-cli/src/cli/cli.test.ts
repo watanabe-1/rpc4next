@@ -39,23 +39,56 @@ describe("runCli", () => {
     vi.restoreAllMocks();
   });
 
-  it("dispatches OpenAPI export and check without running RPC generation", async () => {
+  it("exports without config and checks the configured RPC artifacts before comparing OpenAPI", async () => {
     const generate = vi.spyOn(openapi, "exportOpenApi").mockResolvedValue();
+    const check = vi.spyOn(cliHandler, "handleCli").mockReturnValue(0);
     runCli(["node", "cli", "openapi"]);
     await flushAsync();
     expect(generate).toHaveBeenCalledWith("openapi.json", false);
+    expect(configModule.loadCliConfig).not.toHaveBeenCalled();
+    vi.mocked(configModule.loadCliConfig).mockReturnValue({
+      baseDir: "src/app",
+      outputPath: "rpc.ts",
+      paramsFile: "route-contract.ts",
+      testManifestOutputPath: "manifest.ts",
+    });
     runCli(["openapi", "--output", "docs/public.openapi.json", "--check"]);
     await flushAsync();
     expect(generate).toHaveBeenCalledWith("docs/public.openapi.json", true);
-    expect(configModule.loadCliConfig).not.toHaveBeenCalled();
+    expect(check).toHaveBeenCalledWith(
+      "src/app",
+      "rpc.ts",
+      {
+        watch: false,
+        check: true,
+        paramsFile: "route-contract.ts",
+        testManifestOutputPath: "manifest.ts",
+      },
+      mockLogger,
+    );
     expect(processExitSpy).toHaveBeenCalledWith(0);
+  });
+
+  it("does not start Next.js when RPC configuration is absent or artifacts are stale", async () => {
+    const generate = vi.spyOn(openapi, "exportOpenApi").mockResolvedValue();
+    const check = vi.spyOn(cliHandler, "handleCli").mockReturnValue(1);
+    runCli(["openapi", "-c"]);
+    await flushAsync();
+    expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining("rpc4next.config.json"));
+    expect(check).not.toHaveBeenCalled();
+    vi.mocked(configModule.loadCliConfig).mockReturnValue({ baseDir: "app", outputPath: "rpc.ts" });
+    runCli(["openapi", "--check"]);
+    await flushAsync();
+    expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining("next typegen"));
+    expect(generate).not.toHaveBeenCalled();
+    expect(processExitSpy).toHaveBeenCalledWith(1);
   });
 
   it("reports OpenAPI export failures and rejects incompatible flags", async () => {
     const generate = vi.spyOn(openapi, "exportOpenApi").mockRejectedValue(new Error("stale"));
     runCli(["openapi", "--watch"]);
     expect(generate).not.toHaveBeenCalled();
-    runCli(["openapi", "--check"]);
+    runCli(["openapi"]);
     await flushAsync();
     expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining("stale"));
     expect(processExitSpy).toHaveBeenCalledWith(1);

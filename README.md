@@ -733,8 +733,8 @@ selects the query contract for `$url()`. It does not resolve ambiguity for
 
 ### Export OpenAPI 3.1
 
-Use `createOpenApiDocument` from `rpc4next/server` to describe selected GET and
-POST procedures with explicit `.output()` schemas. The command runs the
+Use `createOpenApiDocument` from `rpc4next/server` to describe selected GET,
+POST, PUT, PATCH and DELETE procedures with explicit `.output()` schemas. The command runs the
 project's Next.js development startup hooks, including application imports.
 Only run it in trusted projects with the required environment available.
 
@@ -777,20 +777,27 @@ For a separate CI job with committed generated files, run
 
 ```sh
 npx next typegen
-npx rpc4next --check
 npx rpc4next openapi --check
 ```
 
 The default target is `openapi.json`. Pass `--output docs/public.openapi.json`
 to choose an existing project directory and a name ending in `.openapi.json`.
-Check mode fails on missing or stale output and leaves the document untouched.
+Check mode first checks the RPC types, contracts and manifest using `baseDir`
+and `outputPath` in `rpc4next.config.json`. Missing or stale files fail the
+check without rewriting the generated files or the OpenAPI document.
 Next.js can still update its cache and project files during startup.
 
-Use ordinary dynamic segments, scalar string parameters and flat JSON objects
-with string or boolean fields. Standard JSON Schema conversion is required.
-Explicit statuses describe the HTTP behavior and do not change it. Review
-`x-coverage` before sharing the document because it lists excluded paths and
-incomplete responses. See the [fixture, supported schemas and renderer setup](https://github.com/watanabe-1/rpc4next/blob/main/integration/next-app/OPENAPI.md).
+Use string path and query parameters, or a string array for a Next.js catch-all.
+JSON bodies can include numbers, booleans, strings, arrays and nested objects.
+To document an error body, pass `{ description, schema }` instead of a description
+string for its status. Schemas require Standard JSON Schema conversion.
+These declarations do not change runtime behavior.
+
+Pass `onDiagnostics({ excluded, incomplete }) { /* review locally */ }` in the
+options to inspect coverage. Keep these diagnostics private. New exports omit
+`x-coverage` and mark the document with `"x-rpc4next": true`. Upgrade the CLI
+and server together and regenerate existing documents before publishing.
+See the [fixture, supported schemas and renderer setup](https://github.com/watanabe-1/rpc4next/blob/main/integration/next-app/OPENAPI.md).
 
 ## CLI and generation
 

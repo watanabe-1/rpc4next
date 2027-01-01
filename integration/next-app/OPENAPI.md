@@ -1,6 +1,6 @@
 # Export OpenAPI 3.1
 
-The fixture uses the public [server helper](./src/openapi.ts) and [Next.js instrumentation](./instrumentation.ts) to export two procedures. The [project README](../../README.md#export-openapi-31) includes a minimal application setup.
+The fixture uses the public [server helper](./src/openapi.ts) and [Next.js instrumentation](./instrumentation.ts) to export five procedure methods. The [project README](../../README.md#export-openapi-31) includes a minimal application setup.
 
 ## Run the fixture
 
@@ -17,11 +17,11 @@ Inspect `integration/next-app/.next/fixture.openapi.json`. The regular Playwrigh
 
 ## How the export works
 
-1. Run `next typegen` and `rpc4next` first. In CI with committed generated files, use `rpc4next --check` after typegen to detect a stale manifest before exporting.
-2. Run `rpc4next openapi` from the application root. The CLI resolves the application's Next.js installation and prepares a development server without listening on an HTTP port. Next.js loads TypeScript, aliases and server-only modules. Startup hooks and module initializers run with the application's environment. Only use trusted code. Next.js can update its own caches and configuration files.
+1. Run `next typegen` and `rpc4next` first. In CI with committed generated files, run `next typegen` followed by `rpc4next openapi --check`. Check mode uses the RPC generation settings in `rpc4next.config.json` to check all generated RPC files before starting Next.js.
+2. Run `rpc4next openapi` from the application root. The CLI resolves the application's Next.js installation and prepares a development server without listening on an HTTP port. Next.js loads TypeScript, aliases and server-only modules. Startup hooks and module initializers run with the application's environment. Only use trusted code. Asynchronous startup and shutdown have a combined 120-second timeout. Next.js can update its own caches and configuration files.
 3. The CLI sets `RPC4NEXT_OPENAPI_OUTPUT` to a fresh temporary filename. Leave this variable unset outside the command. In the Node.js branch of `register()`, dynamically import the generated manifest and use `createOpenApiDocument(testRoutes, options)` from `rpc4next/server`. Await writing its JSON to that filename. The CLI closes the app and checks the returned document before publishing it. An absent hook, failed import or conversion cannot silently reuse a previous export.
 4. The `OpenApiOptions` object supplies title, version and selected operations. Each `OpenApiOperation` names a manifest pathname and method, a JSON success status and description, and optional 4xx/5xx descriptions. The helper checks the route binding and reads schemas and descriptive metadata from the procedure without calling its handler. Next may still need to resolve all manifest imports.
-5. The command writes formatted JSON with LF line endings. Use `--output` with an existing project directory and a filename such as `docs/openapi.json` or `docs/service.openapi.json`. It rejects symlinks, hard-linked files and existing files without the expected document and coverage structure. Use `--check` with the same path to compare bytes without changing the destination. Missing or stale output returns a nonzero exit code.
+5. The command writes formatted JSON with LF line endings. Use `--output` with an existing project directory and a filename such as `docs/openapi.json` or `docs/service.openapi.json`. It rejects symlinks, hard-linked files and existing files without the rpc4next marker or legacy coverage structure. Use `--check` with the same path to compare bytes without changing the destination. Missing or stale output returns a nonzero exit code.
 
 ## HTTP comparison
 
@@ -32,17 +32,21 @@ Inspect `integration/next-app/.next/fixture.openapi.json`. The regular Playwrigh
 | POST `/api/posts` accepted a nonempty title and rejected missing or empty titles       | Required JSON body, required title with minimum length 1                          |
 | GET returned 200 and POST returned 201                                                 | Explicit per-operation success status and description, JSON body from `.output()` |
 
-The Playwright test parses actual success bodies using the emitted schemas. Only single string values are supported for parameters. Repeated keys, arrays and nested objects need separate serialization tests. The two response schemas are declared once in the routes. The selection supplies descriptions and statuses, with JSON fixed by scope. Each operation explicitly documents a 400 from the validation handler. An empty Media Type Object indicates that the error body schema is unknown. No catalog expansion or runtime policy follows from the selection.
+The Playwright test validates success and validation error bodies against the exported schemas. PUT and PATCH accept arrays of objects with numeric prices and integer quantities. DELETE returns decoded path segments. The test exercises both the base path and a path with two segments. A separate test validates the serialized document with `@seriousme/openapi-schema-validator`.
+
+For each error status, supply a description string for an unknown JSON body or `{ description, schema }` for a known body. The latter uses output conversion. These declarations do not install handlers or change responses.
+
+Ordinary path and query parameters are strings. Catch-all parameters require string arrays. A required `[...parts]` produces `{parts}` and an optional `[[...parts]]` also produces the base path without that parameter. OpenAPI has no native slash-separated array style. The expanded parameter is a string with `x-nextjs-catch-all` and `x-nextjs-segments-schema`. Encode each segment individually and join with slashes. Check that your client preserves the separators.
 
 ## Failure and coverage rules
 
-- A selected missing export, plain handler, mismatched binding, missing output, unsupported input, import failure or conversion error aborts generation with the method, path and cause. Catch-all paths, headers, cookies, multipart, files, streams and methods beyond GET and POST are outside the supported subset. Select only audited JSON handlers. A schema cannot prove the transport or enumerate response branches.
-- `x-coverage.excluded` lists manifest operations outside the selection. `x-coverage.incomplete` flags each selected operation because middleware, validation overrides and exception handlers can exit independently. The shared 500 handler and error details are intentionally undocumented.
-- The converter accepts only flat objects with a small string/boolean keyword subset. It rejects unconstrained properties and incompatible conversions. Defaults can make input optional and output required. A string transform can describe input while throwing on output. Zod coercion can report a number despite receiving text. A Zod 4 guard rejects detected coercion including boolean coercion. Converter output alone cannot expose arbitrary refinements or hidden transforms. Dates, bigint, undefined and custom JSON serialization need explicit wire representations before widening support.
+- A selected missing export, plain handler, mismatched binding, missing output, unsupported input, import failure or conversion error aborts generation with the method, path and cause. Headers, cookies, multipart, files, streams and methods beyond GET, POST, PUT, PATCH and DELETE are outside the supported subset. Select only audited JSON handlers. A schema cannot prove the transport or enumerate response branches.
+- The optional `onDiagnostics` callback receives excluded manifest entries and warnings about incomplete responses. Keep this information local. Middleware, validation overrides and exception handlers may return additional responses.
+- The converter accepts strings, booleans, numbers, integers, arrays and nested objects. It rejects unconstrained properties and incompatible conversions. Defaults can make input optional and output required. A string transform can describe input while throwing on output. Zod coercion can report a number despite receiving text. A Zod 4 guard rejects detected coercion including coercion inside arrays, lazy schemas and preprocess pipelines. Converter output alone cannot expose arbitrary refinements or hidden transforms. Dates, bigint, undefined and custom JSON serialization need explicit wire representations before widening support.
 
-Conversion requests draft 2020-12 through Standard JSON Schema v1. The tests cover Zod 4 and ArkType 3, including callable schemas. The tested Valibot schemas provide validation only and fail with a missing converter diagnostic. Supported field constraints are string minimum length, string enums, constant values and defaults. The converter rejects other keywords to avoid silently weakening a contract.
+Conversion requests draft 2020-12 through Standard JSON Schema v1. The tests cover Zod 4 and ArkType 3, including callable schemas. The tested Valibot schemas provide validation only and fail with a missing converter diagnostic. Supported constraints include length and item counts, numeric bounds and multiples, scalar enums, constants and defaults. The converter rejects other keywords to avoid silently weakening a contract.
 
-Before publishing, review the document for private metadata and paths, including those listed in `x-coverage.excluded`. For a public copy, remove that extension if necessary and retain the full artifact for local checks.
+Review metadata in selected operations before publishing. Regenerate older documents to remove the private `x-coverage` extension.
 
 ## Swagger UI
 
@@ -63,7 +67,7 @@ With [Swagger UI dist](https://swagger.io/docs/open-source-tools/swagger-ui/usag
 </script>
 ```
 
-Offline Chromium with the generated object passed as `spec` showed both operations, required path marker, optional query choices, JSON examples and the 200, 201 and 400 descriptions. It showed no error payload example or coverage warnings. Inspect the extension separately. Rendering does not validate runtime behavior.
+Rendering does not validate runtime behavior.
 
 ## Scalar
 

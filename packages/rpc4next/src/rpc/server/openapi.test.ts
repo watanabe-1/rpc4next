@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import type { RpcTestRoute } from "../client/test";
-import { createOpenApiDocument, type OpenApiOperation } from "./index";
+import { createOpenApiDocument, type OpenApiDiagnostics, type OpenApiOperation } from "./index";
 import { attachProcedureDefinition } from "./procedure-definition";
 
 const info = { title: "Example API", version: "1.0" };
@@ -20,7 +20,11 @@ const post: OpenApiOperation = {
   description: "Item accepted",
 };
 
-function route({ pathname, method }: OpenApiOperation, name = "id"): RpcTestRoute {
+function route(
+  { pathname, method }: OpenApiOperation,
+  name = "id",
+  field: z.ZodType = z.string(),
+): RpcTestRoute {
   const handler = attachProcedureDefinition(
     () => {
       throw new Error("Do not execute handlers");
@@ -33,7 +37,7 @@ function route({ pathname, method }: OpenApiOperation, name = "id"): RpcTestRout
         contracts:
           method === "GET"
             ? {
-                params: z.object({ [name]: z.string() }),
+                params: z.object({ [name]: field }),
                 query: z.object({ filter: z.string().optional() }),
               }
             : { json: z.object({ name: z.string() }) },
@@ -53,7 +57,12 @@ describe("createOpenApiDocument", () => {
       route(get),
       { pathname: "/other", methods: ["GET"], load },
     ];
-    const document = await createOpenApiDocument(routes, { info, operations: [post, get] });
+    const onDiagnostics = vi.fn<(diagnostics: OpenApiDiagnostics) => void>();
+    const document = await createOpenApiDocument(routes, {
+      info,
+      operations: [post, get],
+      onDiagnostics,
+    });
     expect(load).not.toHaveBeenCalled();
     expect(document.openapi).toBe("3.1.0");
     expect(document.info).toEqual(info);
@@ -73,8 +82,11 @@ describe("createOpenApiDocument", () => {
     });
     expect(document.paths["/items"].post.requestBody?.required).toBe(true);
     expect(Object.keys(document.paths["/items"].post.responses)).toEqual(["202"]);
-    expect(document["x-coverage"].excluded).toEqual(["GET /other was not selected"]);
-    expect(document["x-coverage"].incomplete).toHaveLength(2);
+    expect(document["x-rpc4next"]).toBe(true);
+    expect(document).not.toHaveProperty("x-coverage");
+    expect(JSON.stringify(document)).not.toContain("/other");
+    expect(onDiagnostics.mock.calls[0][0].excluded).toEqual(["GET /other was not selected"]);
+    expect(onDiagnostics.mock.calls[0][0].incomplete).toHaveLength(2);
     const reversed = await createOpenApiDocument([...routes].reverse(), {
       info,
       operations: [get, post],
@@ -92,12 +104,52 @@ describe("createOpenApiDocument", () => {
     [{ errors: { 200: "Not an error" } }, "Invalid error status"],
     [{ errors: { 500: " " } }, "description for 500"],
     [{ description: "" }, "success description"],
-    [{ pathname: "/[[...rest]]" }, "Unsupported catch-all"],
     [{ pathname: "/missing" }, "Missing from CLI manifest"],
   ] as const)("rejects invalid operation %o", async (changes, reason) => {
     await expect(
       createOpenApiDocument([route(get)], { info, operations: [{ ...get, ...changes }] }),
     ).rejects.toThrow(reason);
+  });
+
+  it.each(["PUT", "PATCH", "DELETE"] as const)(
+    "documents %s with a declared JSON error",
+    async (method) => {
+      const schema = z.object({ reason: z.string().default("missing") });
+      const selected = { ...post, method, errors: { 422: { description: "Invalid", schema } } };
+      const document = await createOpenApiDocument([route(selected)], {
+        info,
+        operations: [selected],
+      });
+      const operation = document.paths["/items"][method.toLowerCase()];
+      expect(operation.requestBody?.required).toBe(true);
+      expect(operation.responses[422]).toMatchObject({
+        description: "Invalid",
+        content: { "application/json": { schema: { required: ["reason"] } } },
+      });
+    },
+  );
+
+  it.each([false, true])("projects catch-all parameters (optional=%s)", async (optional) => {
+    const selected = { ...get, pathname: optional ? "/items/[[...slug]]" : "/items/[...slug]" };
+    const segments = z.array(z.string());
+    const manifest = route(selected, "slug", optional ? segments.optional() : segments);
+    const { paths } = await createOpenApiDocument([manifest], { info, operations: [selected] });
+    expect(paths["/items/{slug}"].get.parameters[0]).toMatchObject({
+      name: "slug",
+      in: "path",
+      required: true,
+      schema: { type: "string" },
+      "x-nextjs-catch-all": true,
+      "x-nextjs-segments-schema": { type: "array", items: { type: "string" } },
+    });
+    const baseParameters = paths["/items"]?.get.parameters.map(({ name, in: location }) => ({
+      name,
+      in: location,
+    }));
+    expect(baseParameters).toEqual(optional ? [{ name: "filter", in: "query" }] : undefined);
+    await expect(
+      createOpenApiDocument([route(selected, "slug")], { info, operations: [selected] }),
+    ).rejects.toThrow("string array for catch-all");
   });
 
   it("rejects duplicate operations and ambiguous templates", async () => {

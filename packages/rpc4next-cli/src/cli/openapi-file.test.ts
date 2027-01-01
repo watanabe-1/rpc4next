@@ -10,7 +10,7 @@ const document = {
   openapi: "3.1.0",
   info: { title: "Example", version: "1" },
   paths: {},
-  "x-coverage": { excluded: [], incomplete: [] },
+  "x-rpc4next": true,
 };
 const raw = JSON.stringify(document);
 const filename = "openapi.json";
@@ -48,6 +48,20 @@ describe("OpenAPI output", () => {
     expect(fs.readFileSync(output, "utf8")).toBe(JSON.stringify(document, null, 2) + "\n");
   });
 
+  it("only accepts legacy diagnostics for migration and never republishes them", () => {
+    const legacy = JSON.stringify({
+      ...document,
+      "x-rpc4next": undefined,
+      "x-coverage": { excluded: ["/private"], incomplete: [] },
+    });
+    expect(() => saveOpenApiDocument(filename, legacy, false)).toThrow(/Expected an rpc4next/);
+    fs.writeFileSync(filename, legacy);
+    expect(() => saveOpenApiDocument(filename, raw, true)).toThrow(/missing or stale/);
+    expect(fs.readFileSync(filename, "utf8")).toBe(legacy);
+    saveOpenApiDocument(filename, raw, false);
+    expect(JSON.parse(fs.readFileSync(filename, "utf8"))).toEqual(document);
+  });
+
   it.each(["../openapi.json", "package.json", "myopenapi.json", "missing/openapi.json"])(
     "rejects unsafe output %s",
     (target) => {
@@ -71,7 +85,7 @@ describe("OpenAPI output", () => {
     "invalid JSON",
     JSON.stringify({ ...document, openapi: "3.0.3" }),
     JSON.stringify({ ...document, paths: [] }),
-    JSON.stringify({ ...document, "x-coverage": undefined }),
+    JSON.stringify({ ...document, "x-rpc4next": undefined }),
     JSON.stringify({ ...document, "x-coverage": { excluded: [1], incomplete: [] } }),
   ])("rejects malformed generator output and preserves unrelated files (%#)", (invalid) => {
     const output = resolveOpenApiOutput(filename);

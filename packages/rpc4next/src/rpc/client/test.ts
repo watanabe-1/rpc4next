@@ -202,6 +202,7 @@ const compileRoute = <T extends Pick<ProcedureRouteContract, "pathname">>(route:
 const createRouteLookup = <T extends Pick<ProcedureRouteContract, "pathname">>(
   routes: readonly T[],
   kind: "route" | "page",
+  baseUrl: string,
 ) => {
   const groups = new Map<string, ReturnType<typeof compileRoute<T>>[]>();
   let longestPrefix = 0;
@@ -216,7 +217,11 @@ const createRouteLookup = <T extends Pick<ProcedureRouteContract, "pathname">>(
     group.sort((a, b) => compareRoutePriority(a.priority, b.priority));
   }
 
-  return (pathname: string) => {
+  const prefixPath = getInputUrl(baseUrl).pathname.replace(/\/$/, "");
+
+  return (publicPath: string) => {
+    if (publicPath !== prefixPath && !publicPath.startsWith(`${prefixPath}/`)) return undefined;
+    const pathname = publicPath.slice(prefixPath.length) || "/";
     // Normalize segments separately so encoded slashes remain inside their segment.
     const input = pathname.split("/").map(normalizeSegment).join("/");
     const end = input.endsWith("/") ? input.length - 1 : input.length;
@@ -299,7 +304,8 @@ export const createRpcTestClient = (<T extends RpcGeneratedPathStructure>(
   routes: readonly RpcTestRoute[],
   options?: RpcTestClientOptions,
 ) => {
-  const lookup = createRouteLookup(routes, "route");
+  const { baseUrl = DEFAULT_TEST_BASE_URL, ...clientOptions } = options ?? {};
+  const lookup = createRouteLookup(routes, "route", baseUrl);
   const testFetch: typeof fetch = async (input, init) => {
     const url = getInputUrl(input);
     const method = getRequestMethod(input, init);
@@ -328,7 +334,6 @@ export const createRpcTestClient = (<T extends RpcGeneratedPathStructure>(
       params: resolveRouteParams(route, params, request, url),
     });
   };
-  const { baseUrl = DEFAULT_TEST_BASE_URL, ...clientOptions } = options ?? {};
 
   return createRpcClient<T>(baseUrl, {
     ...clientOptions,
@@ -350,8 +355,8 @@ export const createRpcTestClient = (<T extends RpcGeneratedPathStructure>(
   ): DynamicPathProxyAsFunction<T, "explicit"> | DynamicPathProxyAsFunction<T, "managed">;
 };
 
-const createRpcTestPageRenderDispatcher = (pages: readonly RpcTestPage[]) => {
-  const lookup = createRouteLookup(pages, "page");
+const createRpcTestPageRenderDispatcher = (pages: readonly RpcTestPage[], baseUrl: string) => {
+  const lookup = createRouteLookup(pages, "page", baseUrl);
 
   return async (path: string, init?: RequestInit) => {
     const url = getInputUrl(path);
@@ -384,7 +389,7 @@ export const createRpcTestPageClient = <T extends RpcGeneratedPathStructure>(
   options: RpcTestPageRendererOptions = {},
 ) => {
   const { baseUrl = DEFAULT_TEST_BASE_URL } = options;
-  const renderPage = createRpcTestPageRenderDispatcher(pages);
+  const renderPage = createRpcTestPageRenderDispatcher(pages, baseUrl);
   const createPageClient = makeCreateRpc((key, context) => {
     if (key !== "$render") {
       return undefined;
@@ -459,7 +464,8 @@ export const createRpcTestPageFileClient = <const T extends readonly PageFileEnt
     type Entry = Extract<T[number], { file: F }>;
     const page = pages.find((entry) => entry.file === file);
     if (!page) throw new Error(`No rpc4next test page file matched "${file}".`);
-    const render = createRpcTestPageRenderDispatcher([page as RpcTestPage]);
+    const baseUrl = options.baseUrl ?? DEFAULT_TEST_BASE_URL;
+    const render = createRpcTestPageRenderDispatcher([page as RpcTestPage], baseUrl);
 
     return {
       $render: (async (input?: {
@@ -484,7 +490,7 @@ export const createRpcTestPageFileClient = <const T extends readonly PageFileEnt
           return key;
         });
         const url = createUrl(
-          [options.baseUrl ?? DEFAULT_TEST_BASE_URL, ...paths],
+          [baseUrl, ...paths],
           params,
           dynamicKeys,
           dynamicIndexes,

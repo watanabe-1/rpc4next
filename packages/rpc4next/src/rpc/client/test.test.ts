@@ -225,10 +225,11 @@ describe.each(["route", "page"] as const)("%s test client static encoding", (cli
 });
 
 describe("createRpcTestClient route priority", () => {
+  type Paths = RpcGeneratedPathStructure<{
+    photo: { _id: RpcEndpoint & { $get: () => Response } };
+  }>;
+
   it("keeps the first equal match and returns 405 without falling back to another handler", async () => {
-    type Paths = RpcGeneratedPathStructure<{
-      photo: { _id: RpcEndpoint & { $get: () => Response } };
-    }>;
     const client = createRpcTestClient<Paths>([
       {
         pathname: "/photo/[slug]",
@@ -251,13 +252,42 @@ describe("createRpcTestClient route priority", () => {
     expect(response.status).toBe(405);
     expect(response.headers.get("Allow")).toBe("POST");
   });
-});
 
+  it("matches app-relative routes while preserving the public request URL", async () => {
+    const baseUrl = "https://example.test/app/";
+    const client = createRpcTestClient<Paths>(
+      [
+        {
+          pathname: "/photo/[id]",
+          methods: ["GET"],
+          load: async () => ({
+            GET: async (request, { params }) => Response.json([request.url, await params]),
+          }),
+        },
+        {
+          pathname: "/app/photo/[id]",
+          methods: ["GET"],
+          load: async () => {
+            throw new Error("wrong route");
+          },
+        },
+      ],
+      { baseUrl },
+    );
+    const response = await client.photo._id("42").$get();
+    expect(await response.json()).toEqual(["https://example.test/app/photo/42", { id: "42" }]);
+  });
+});
 describe("createRpcTestPageClient", () => {
-  it.each(["", "/"])(
+  it.each(["", "/", "/app/", "https://example.test/app"])(
     "resolves relative page URLs with base %j in both test clients",
     async (baseUrl) => {
       const pages = [
+        {
+          file: "other",
+          pathname: "/app/photo/[id]",
+          load: loadTestPage(async () => "wrong page"),
+        },
         {
           file: "photo",
           pathname: "/photo/[id]",

@@ -52,8 +52,40 @@ test("Next server contracts match the HTTP wire format", async ({ request }) => 
     if (response.ok()) {
       expect(z.fromJSONSchema(content.schema).parse(body)).toEqual({ ok: true, title: data.title });
     } else {
-      expect(content).toEqual({});
+      expect(z.fromJSONSchema(content.schema).parse(body)).toEqual(body);
       expect(body.error.code).toBe("BAD_REQUEST");
     }
+  }
+});
+
+test("catch-all operations match nested JSON, validation errors and decoded paths", async ({
+  request,
+}) => {
+  const document = JSON.parse(await readFile(".next/fixture.openapi.json", "utf8"));
+  expect(document).not.toHaveProperty("x-coverage");
+  expect(document["x-rpc4next"]).toBe(true);
+  const base = "/api/openapi-items";
+  for (const suffix of ["", "/a%20b/c"]) {
+    const operations = document.paths[base + (suffix ? "/{parts}" : "")];
+    expect(operations.delete.parameters).toHaveLength(suffix ? 1 : 0);
+    for (const method of ["PUT", "PATCH"]) {
+      const operation = operations[method.toLowerCase()];
+      const input = z.fromJSONSchema(operation.requestBody.content["application/json"].schema);
+      for (const quantity of [2, 1.5]) {
+        const data = { items: [{ price: 1.25, quantity }] };
+        const response = await request.fetch(base + suffix, { method, data });
+        expect(response.status()).toBe(input.safeParse(data).success ? 200 : 400);
+        const schema = operation.responses[response.status()].content["application/json"].schema;
+        const body = await response.json();
+        expect(z.fromJSONSchema(schema).parse(body)).toEqual(body);
+        if (response.ok()) expect(body).toEqual(data);
+      }
+    }
+    const removed = await request.delete(base + suffix);
+    expect(removed.status()).toBe(200);
+    const schema = operations.delete.responses[200].content["application/json"].schema;
+    expect(z.fromJSONSchema(schema).parse(await removed.json())).toEqual({
+      removed: suffix ? ["a b", "c"] : [],
+    });
   }
 });
