@@ -2,6 +2,29 @@ import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 
 describe("Guarded route authorization", () => {
+  it.each([
+    [undefined, "invalid", "free", 400, "BAD_REQUEST", { target: "headers" }],
+    [undefined, "reader", "free", 401, "UNAUTHORIZED", { reason: "missing_demo_user" }],
+    ["u", "suspended", "free", 403, "FORBIDDEN", { reason: "suspended_account" }],
+    ["u", "reader", "free", 402, "PLAN_REQUIRED", { reason: "plan_upgrade_required" }],
+    ["u", "editor", "pro", 400, "BAD_REQUEST", { target: "query" }],
+  ] as const)(
+    "checks user %s, role %s and plan %s before invalid query",
+    async (user, role, plan, status, code, details) => {
+      const { GET } = await import("../../../app/api/procedure-guarded/[userId]/route");
+      const headers = new Headers({ "x-demo-role": role, "x-demo-plan": plan });
+      if (user) headers.set("x-demo-user", user);
+      const response = await GET(
+        new NextRequest("http://127.0.0.1:3000/api/procedure-guarded/u?includeDrafts=bad", {
+          headers,
+        }),
+        { params: Promise.resolve({ userId: "u" }) },
+      );
+      expect(response.status).toBe(status);
+      await expect(response.json()).resolves.toMatchObject({ error: { code, details } });
+    },
+  );
+
   it("serves a guarded procedure route when the required role is present", async () => {
     const { GET: procedureGuardedGet } =
       await import("../../../app/api/procedure-guarded/[userId]/route");
