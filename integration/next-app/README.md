@@ -1,64 +1,45 @@
-# next-app integration workspace
+# rpc4next in a Next.js app
 
-This package is the real Next.js integration fixture for `rpc4next`. Use it to verify the full app-router flow in one place:
+Start with the three examples below. The rest of this app exercises the generator, the runtime, and Next.js routing edge cases.
 
-1. `rpc4next-cli` scans `app/**`
-2. generated types are written to `src/generated/rpc.ts` and `app/**/route-contract.ts`
-3. procedure route files import `routeContract` from their sibling `route-contract.ts`
-4. `rpc4next/client` consumes the generated types
-5. Next.js compiles and serves the resulting app
+## From a route to a typed response
 
-This workspace resolves `rpc4next` imports to the monorepo source via `tsconfig.json` paths, so scanner and runtime changes are testable before rebuilding package `dist/`.
-It still depends on built workspace artifacts for packages such as `rpc4next-shared`, so a fresh clone needs one root build before starting the app or using the built CLI entrypoint.
-Generated files are committed here so CLI output diffs stay reviewable in Git, including `src/generated/rpc.ts`, `src/generated/rpc-test-manifest.ts`, and `app/**/route-contract.ts`.
-The local `rpc4next.config.json` pins `baseDir`, `outputPath`, `paramsFile`, and explicit page source selections. Standalone generation scripts run `next typegen` before RPC generation. The root `package.json` pins the default Next.js version; CI also runs against the minimum supported version, 16.3.0. Watch mode consumes the active `next dev` output without starting typegen; start the development server alongside `bun run generate:rpc:watch`.
+1. **Read a user.** [GET /api/users/[userId]](./app/api/users/%5BuserId%5D/route.ts) takes `userId` from the path and `includePosts` from the query. Follow the chain from `.forRoute(routeContract)` through validation to `.handle(...).get()`. The [home page](./app/page.tsx) builds `/api/users/demo-user?includePosts=true` with `$url()` without sending a request.
+2. **Create a post.** [POST /api/posts](./app/api/posts/route.ts) uses `.json(...)` to validate the title and returns status 201. [Route tests](./e2e/routes.spec.ts) send both the GET and POST requests. For runtime response validation, see [an explicit output schema](./app/api/explicit-output/route.ts).
+3. **Handle the response.** Follow the [user procedure](./app/api/procedure-contract/%5BuserId%5D/route.ts) into the [response handling page](./app/response-handling/page.tsx). Check `response.ok` before calling `response.json()` so TypeScript knows when the body contains a user. The same page shows how to distinguish errors by status and code.
 
-## Quick start
+For a new typed route, reuse [appRouteProcedure](./app/_rpc/route-procedure.ts) and import the generated `routeContract` beside the route. The [client](./src/lib/rpc-client.ts) uses the generated `PathStructure`. Both generated files update together.
 
-If you want to understand the integration package with the least context switching:
+## Run the examples
 
-1. From the repository root, run `bun install`
-2. From the repository root, run `bun run build` once on a fresh clone
-3. From `integration/next-app`, run `bun run generate:rpc`
-4. Inspect `src/generated/rpc.ts`
-5. Inspect `src/lib/rpc-client.ts`
-6. Inspect the example routes and pages under `app/**`
+From the repository root, run the following commands and open [the home page](http://localhost:3000).
 
-The default generator commands in this package execute the CLI from monorepo source, so scanner changes are testable without rebuilding the CLI `dist/`.
-If you want to verify the built package entrypoint instead, use the `:dist` variants after building the workspace packages from the repository root.
+```bash
+bun install
+bun run build
+bun run integration:next-app:generate
+bun run integration:next-app:dev
+```
 
-## Example map
+## Find an example by task
 
-Use these files as entry points, depending on what you want to understand:
+| Task                                                   | Start here                                                                                                                                                      |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read headers and cookies with JSON or accept an upload | [JSON and metadata](./app/api/procedure-submit/route.ts) · [Form data](./app/api/procedure-form-data/route.ts)                                                  |
+| Share authorization checks                             | [Guarded preset](./app/_rpc/guarded-route-procedure.ts) · [Route using the preset](./app/api/procedure-guarded/%5BuserId%5D/route.ts)                           |
+| Render validated page input or load data first         | [Search](./app/patterns/search/page.tsx) · [Photo](./app/photo/%5Bid%5D/page.tsx)                                                                               |
+| Customize error handling                               | [Shared errors](./app/_rpc/errors.ts) · [Route override](./app/api/error-demo/route.ts) · [Validation override](./app/api/procedure-validation-branch/route.ts) |
+| Use an existing Next.js handler                        | [NextResponse.json](./app/api/next-native/%5BitemId%5D/route.ts) · [Response.json](./app/api/next-native-response/route.ts)                                     |
 
-- Recommended typed procedure route via `.handle(...).get()`: `app/api/procedure-contract/[userId]/route.ts`
-- Shared guarded procedure preset: `app/api/procedure-guarded/[userId]/route.ts`
-- Shared procedure foundations: `app/_rpc/route-procedure.ts`, `app/_rpc/page-procedure.ts`, and `app/_rpc/errors.ts`
-- Guarded route procedure preset: `app/_rpc/guarded-route-procedure.ts`
-- Procedure json/header/cookie input: `app/api/procedure-submit/route.ts`
-- Procedure form-data input via `.handle(...).post()` terminal: `app/api/procedure-form-data/route.ts`
-- Procedure runtime output validation: `app/api/procedure-invalid-output/route.ts`
-- Procedure validator-stage customization: `app/api/procedure-validation-branch/route.ts`
-- Project-level route procedure defaults via `appRouteProcedure`: `app/api/procedure-defaults-error/route.ts`
-- Project-level page procedure defaults via `appPageProcedure`: `app/patterns/page-helpers/page.tsx`
-- Procedure-backed page with params and runtime output validation: `app/photo/[id]/page.tsx`
-- Procedure-backed page with typed search params: `app/patterns/search/page.tsx`
-- Procedure-first walkthrough page: `app/procedure-examples/page.tsx`
-- Typed Response handling and unwrap convenience examples: `app/response-handling/page.tsx`
-- Typed client setup: `src/lib/rpc-client.ts`
-- Generated output shape: `src/generated/rpc.ts`
-- Generated sibling route contract: `app/api/procedure-contract/[userId]/route-contract.ts`
-- Procedure params/query route: `app/api/users/[userId]/route.ts`
-- Procedure JSON route: `app/api/posts/route.ts`
-- Procedure headers/cookies route: `app/api/request-meta/route.ts`
-- Plain Next.js handler with `NextResponse.json(...)`: `app/api/next-native/[itemId]/route.ts`
-- Plain Next.js handler with `Response.json(...)`: `app/api/next-native-response/route.ts`
-- Procedure with a validated output schema: `app/api/explicit-output/route.ts`
-- Plain Next.js page with exported query typing: `app/patterns/native-query/page.tsx`
-- Procedure redirect helper route: `app/api/redirect-me/route.ts`
-- Route-local procedure error handler override: `app/api/error-demo/route.ts`
-- Page-path typing examples: `app/photo/[id]/page.tsx` and `app/feed/page.tsx`
-- App Router folder-pattern coverage: `app/patterns/**`
+## What the tests verify
+
+The [diagnostic page](./app/procedure-examples/page.tsx) displays raw response bodies alongside examples of inferred types. Use [response handling](./app/response-handling/page.tsx) for application code.
+
+- **TypeScript** checks the [generated response types for these routes](./src/type-tests/procedure-examples.ts) during `bun run typecheck`. The diagnostic page uses handwritten summaries. The [client type tests](./src/rpc-types.test.ts) cover the wider generated API.
+- **Vitest** checks [handlers directly](./src/server-routes.test.ts) and [generator output](./src/generator-output.test.ts).
+- **Playwright** checks [example screens](./e2e/app.spec.ts), [API requests](./e2e/routes.spec.ts), [page behavior](./e2e/pages.spec.ts), and [URL resolution](./e2e/routing.spec.ts) in a running app.
+
+Folders such as `app/param-names`, `app/reserved-routes`, and `app/static-encoding` exercise parameter collisions, reserved client keys, and URL encoding. Their exact directory names are part of the tests.
 
 ## Commands in `integration/next-app`
 
@@ -121,11 +102,21 @@ Use the root commands mainly for:
 
 ## Development workflow
 
+This workspace resolves `rpc4next` imports to the monorepo source via `tsconfig.json` paths, so scanner and runtime changes are testable before rebuilding package `dist/`.
+It still depends on built workspace artifacts for packages such as `rpc4next-shared`, so a fresh clone needs one root build before starting the app or using the built CLI entrypoint.
+Generated files are committed here so CLI output diffs stay reviewable in Git, including `src/generated/rpc.ts`, `src/generated/rpc-test-manifest.ts`, and `app/**/route-contract.ts`.
+The local `rpc4next.config.json` pins `baseDir`, `outputPath`, `paramsFile`, and explicit page source selections. Standalone generation scripts run `next typegen` before RPC generation. The root `package.json` pins the default Next.js version; CI also runs against the minimum supported version, 16.3.0. Watch mode consumes the active `next dev` output without starting typegen; start the development server alongside `bun run generate:rpc:watch`.
+
+The default generator commands in this package execute the CLI from monorepo source, so scanner changes are testable without rebuilding the CLI `dist/`.
+If you want to verify the built package entrypoint instead, use the `:dist` variants after building the workspace packages from the repository root.
+
 If a change touches route scanning, generated client shape, params generation, or integration fixture routes under `app/**`, run `bun run generate:rpc` from `integration/next-app` and review the committed generated diffs.
 
 This workspace is intended to make scanner and runtime regressions visible in Git. Avoid hand-editing `src/generated/rpc.ts` or `app/**/route-contract.ts` unless the task is specifically about generator output.
 
-For the future `rpc4next init` flow, the recommended default generated layout is:
+### Shared procedures
+
+The fixture follows the `rpc4next init` layout. See
 `app/_rpc/errors.ts`, `app/_rpc/route-procedure.ts`,
 `app/_rpc/page-procedure.ts`, `src/lib/rpc-client.ts`,
 `src/generated/rpc.ts`, and `rpc4next.config.json`. Add
@@ -133,8 +124,6 @@ For the future `rpc4next init` flow, the recommended default generated layout is
 authorization or authentication preset for route handlers. `app/_rpc` is a
 private App Router folder, so it is available to both route and page files
 without becoming a public URL segment.
-
-The main walkthrough in this fixture is now procedure-first. `app/api/procedure-contract/[userId]/route.ts` is the baseline typed route: it binds the generated `routeContract`, declares params/query/output in one builder, and exports `GET` through terminal `export const { GET } = appRouteProcedure.handle(...).get()`. `app/api/procedure-submit/route.ts` extends that path to json/header/cookie input, `app/api/procedure-form-data/route.ts` covers multipart-style input with the same terminal shape, and `app/api/procedure-guarded/[userId]/route.ts` shows the shared-preset case where continuing the builder chain with `.get(...)` remains natural because the procedure value comes from `app/_rpc/guarded-route-procedure.ts`.
 
 The form-data fixture intentionally validates user-controlled upload fields in
 the schema, including display-name length, file size, file type, tag length, and
@@ -165,7 +154,11 @@ gets the same trace logging, validated auth headers, typed
 `UNAUTHORIZED`/`FORBIDDEN` responses, and `ctx.viewer`/`ctx.organization`/
 `ctx.traceId` before its handler can reach protected data.
 
-The procedure fixtures also cover the later design phases that made the procedure path complete enough to recommend by default. `app/api/procedure-invalid-output/route.ts` demonstrates runtime output enforcement with a Standard Schema output contract. `app/api/procedure-defaults-error/route.ts` shows project-level `createRouteProcedure({ onError })` usage through `appRouteProcedure`, while `app/_rpc/route-procedure.ts` and `app/_rpc/page-procedure.ts` keep route and page presets separate. `app/api/procedure-validation-branch/route.ts` shows validator-stage customization through `procedure.query(schema, { onValidationError(...) { ... } })`. `app/api/error-demo/route.ts` shows a route-local `onError` override on top of the shared route preset, and `app/_rpc/errors.ts` shows generic `Error` mapping in a shared route `onError` implementation.
+### Output and error checks
+
+Use `app/api/procedure-invalid-output/route.ts` to exercise a rejected output and `app/api/procedure-defaults-error/route.ts` to exercise the shared `onError` handler.
+
+### Page procedures
 
 Procedure-backed pages use `appPageProcedure` and terminate with `.page(...)`
 instead of a route method terminal. `app/photo/[id]/page.tsx` demonstrates validated
@@ -186,6 +179,8 @@ branches explicit for TypeScript and readers.
 `app/patterns/client-page/page.tsx` keeps `.page(...)` on the server-side
 page entry while rendering a `"use client"` component with serializable `data`
 props for browser interactivity.
+
+### Typed errors
 
 When a handler or shared middleware should contribute a known error to
 client-side response inference, return `response.error(...)`. Those returned
@@ -223,6 +218,8 @@ it through the shared `appRouteProcedure` default. It is the fallback for unexpe
 thrown exceptions rather than the primary path for known client-visible errors.
 Input validation still contributes a typed `BAD_REQUEST` response, and opt-in
 runtime output validation contributes an `INTERNAL_SERVER_ERROR` response.
+
+### Native Next.js entries
 
 The fixtures also include plain Next.js entries written without `procedure`.
 `app/api/next-native/[itemId]/route.ts` is the native route-handler fixture for
