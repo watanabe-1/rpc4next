@@ -64,6 +64,14 @@ jobs:
         shell: bash
         run: bun run build
 
+      - name: Check generated RPC files before fixture regeneration
+        if: ${{ matrix.os == 'ubuntu-latest' && matrix.node-version == 'aqua' && matrix.next-version == 'from-package' }}
+        working-directory: integration/next-app
+        shell: bash
+        run: |
+          bun --bun next typegen
+          bun --bun ../../packages/rpc4next-cli/src/cli/index.ts --check
+
       - name: CLI watch integration test
         run: node --test node-tests/cli-watch.test.ts
 
