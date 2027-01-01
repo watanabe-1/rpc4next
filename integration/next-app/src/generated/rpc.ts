@@ -39,6 +39,9 @@ import type { GET as GET_f6b301e60ff73f39 } from "../../app/api/next-native-resp
 import type { Query as Query_d938edf6d3390d15 } from "../../app/api/next-native/[itemId]/route";
 import type { GET as GET_de7c3f3aefa104c1 } from "../../app/api/next-native/[itemId]/route";
 import type { GET as GET_ac9bcfb08eed44cd } from "../../app/api/next-native/route";
+import type { PUT as PUT_a3a65c9a4664416f } from "../../app/api/openapi-items/[[...parts]]/route";
+import type { DELETE as DELETE_ed30d642d909b295 } from "../../app/api/openapi-items/[[...parts]]/route";
+import type { PATCH as PATCH_34869b59070ab465 } from "../../app/api/openapi-items/[[...parts]]/route";
 import type { GET as GET_882a5ef2538c6a09 } from "../../app/api/optional-status/route";
 import type { GET as GET_dc15601f0636703a } from "../../app/api/parameterized-response/route";
 import type { POST as POST_90625e305d8eaaef } from "../../app/api/posts/route";
@@ -90,6 +93,9 @@ export type PathStructure = RpcGeneratedPathStructure<RpcEndpoint & PageRouteMar
       "_itemId": RpcEndpoint & Record<ParamsKey, { "itemId": string; }> & Record<QueryKey, Query_d938edf6d3390d15> & { "$get": typeof GET_de7c3f3aefa104c1 }
     },
     "next-native-response": RpcEndpoint & { "$get": typeof GET_f6b301e60ff73f39 },
+    "openapi-items": {
+      "_____parts": RpcEndpoint & Record<ParamsKey, { "parts"?: string[]; }> & { "$put": typeof PUT_a3a65c9a4664416f } & { "$delete": typeof DELETE_ed30d642d909b295 } & { "$patch": typeof PATCH_34869b59070ab465 }
+    },
     "optional-status": RpcEndpoint & { "$get": typeof GET_882a5ef2538c6a09 },
     "parameterized-response": RpcEndpoint & { "$get": typeof GET_dc15601f0636703a },
     "posts": RpcEndpoint & { "$post": typeof POST_90625e305d8eaaef },

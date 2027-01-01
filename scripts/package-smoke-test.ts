@@ -339,7 +339,8 @@ const options: OpenApiOptions = {
 void createOpenApiDocument(testRoutes, options).then((document) => {
   const response = document.paths["/api/hello"].get.responses[200];
   response.description.toUpperCase();
-  response.content["application/json"].schema?.properties;
+  const schema = response.content["application/json"].schema;
+  if (schema?.type === "object") Object.keys(schema.properties);
 });
 client.api.hello.$get();
 // @ts-expect-error The generated route only exports GET.
