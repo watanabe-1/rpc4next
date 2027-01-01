@@ -36,6 +36,16 @@ describe("handleInitCommand", () => {
     tmpDir = null;
   });
 
+  it("rejects unresolved template links before creating files even with force", () => {
+    fs.mkdirSync("app/_rpc", { recursive: true });
+    fs.symlinkSync(path.resolve("missing"), "app/_rpc/errors.ts", "junction");
+
+    expect(handleInitCommand({ force: true }, logger)).toBe(1);
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("unresolved symbolic link"));
+    expect(fs.existsSync("rpc4next.config.json")).toBe(false);
+    expect(fs.existsSync("src/lib/rpc-client.ts")).toBe(false);
+  });
+
   it("creates the default init files", () => {
     const result = handleInitCommand({}, logger);
 
