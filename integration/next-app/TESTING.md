@@ -6,6 +6,7 @@ For an introduction to writing routes and consuming responses, start with the [e
 
 | What changed                                        | Where to look                                                                                                                                                                                                      |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Quick start route, page or init templates           | [Compile the README examples in a fresh project](./src/tests/generator/quick-start.test.ts)                                                                                                                        |
 | Generated client inputs, responses and error unions | [Type tests](./src/type-tests/) including `ErrorResponsePayload` and `ErrorResponseCode`                                                                                                                           |
 | Route handlers, middleware or validation            | [Direct handler tests](./src/tests/server/) and [HTTP requests](./e2e/routes.spec.ts)                                                                                                                              |
 | Client requests and response handling               | [Runtime tests](./src/tests/client/) and [browser interactions](./e2e/client.spec.ts)                                                                                                                              |
@@ -13,7 +14,7 @@ For an introduction to writing routes and consuming responses, start with the [e
 | Navigation and page rendering                       | [Example screens](./e2e/app.spec.ts), [page behavior](./e2e/pages.spec.ts) and [URL resolution](./e2e/routing.spec.ts)                                                                                             |
 | URL prefixes or rewrites                            | [Base path tests](./e2e-base-path/base-path.spec.ts)                                                                                                                                                               |
 
-For the opt-in [OpenAPI export](./OPENAPI.md), see the [manifest tests](./src/openapi.test.ts) and [live route comparison](./e2e/openapi.spec.ts). Run `bun run generate:openapi` after RPC generation before invoking Playwright directly.
+For OpenAPI, the [manifest tests](./src/openapi.test.ts) check document generation. The [HTTP comparison](./e2e/openapi.spec.ts) checks live requests and responses against the exported document. The [export check](./OPENAPI.md#run-the-fixture) compares file contents without sending requests to the handlers.
 
 Run `bun run typecheck` to check the [invalid inputs](./src/type-tests/invalid-inputs.ts). TypeScript verifies the expected errors without executing those requests. Vitest runs the files named `*.test.ts`.
 
@@ -40,11 +41,13 @@ bun run typecheck
 
 ### Run Playwright
 
-Install Chromium once from `integration/next-app` with `bunx playwright install chromium`. Then run both suites from the repository root.
+Install Chromium once from `integration/next-app` with `bunx playwright install chromium`. Stop any dev server using the fixture build directory. Then run both suites from the repository root.
 
 ```bash
 bun run integration:next-app:e2e
 ```
+
+The `e2e` script regenerates RPC types and exports OpenAPI before launching Playwright. If you invoke Playwright directly, [generate both artifacts first](./OPENAPI.md#run-the-fixture).
 
 The [standard suite](./playwright.config.ts) starts the app on port 3100 and the [base path suite](./playwright.base-path.config.ts) uses port 3101 under `/docs`. Each sets `RPC_ORIGIN` for server-side requests. Check that both ports are free. The standard suite can reuse an existing server outside CI, including one from a different checkout.
 

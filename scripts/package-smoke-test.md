@@ -6,9 +6,10 @@ dependencies and peers are intentionally resolved from the packed manifests,
 without the repository's lockfile or `node_modules`.
 
 The test copies the release packages to an independent OS temporary directory,
-then applies the same `replaceWorkspaceDepsFromManifest` transformation used by
+then runs the same root file copy and `replaceWorkspaceDepsFromManifest` steps used by
 `.github/workflows/publish.yml`. `npm pack` preserves `workspace:` references, so
 packing the untransformed checkout would not represent the published package.
+It checks that the runtime and CLI tarballs contain the current root README. The shared package keeps its own guide.
 The original checkout and the positive test tarballs are never rewritten.
 
 The consumer project declares only the local release tarballs. npm overrides
