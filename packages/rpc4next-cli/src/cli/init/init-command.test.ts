@@ -79,6 +79,24 @@ describe("handleInitCommand", () => {
       )}\n`,
     );
     expect(fs.readFileSync("src/generated/rpc.ts", "utf8")).toContain("export type PathStructure");
+    expect(fs.readFileSync("app/_rpc/errors.ts", "utf8")).toContain("export const appRpcErrors");
+    expect(fs.readFileSync("app/_rpc/route-procedure.ts", "utf8")).toContain(
+      "export const appRouteProcedure",
+    );
+    expect(fs.readFileSync("app/_rpc/page-procedure.ts", "utf8")).toContain(
+      "export const appPageProcedure",
+    );
+  });
+
+  it("preserves dollar sequences in generated client imports", () => {
+    const config = { baseDir: "app", outputPath: "types/$&/$$rpc.ts" };
+    writeTree(process.cwd(), { "rpc4next.config.json": JSON.stringify(config) });
+
+    expect(handleInitCommand({}, logger)).toBe(0);
+    expect(fs.existsSync(config.outputPath)).toBe(true);
+    expect(fs.readFileSync("src/lib/rpc-client.ts", "utf8")).toContain(
+      'from "../../types/$&/$$rpc"',
+    );
   });
 
   it("does not overwrite existing files by default", () => {

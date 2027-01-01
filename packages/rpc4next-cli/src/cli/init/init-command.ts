@@ -13,6 +13,7 @@ import {
 import { generatePathStructure } from "../core/generate-path-structure.js";
 import {
   assertNotNextReservedFile,
+  assertTargetParents,
   generatedTargetKey,
   statOutputTarget,
   validateGeneratedTargets,
@@ -103,23 +104,8 @@ const validateInitTargets = (config: InitConfig, force = false) => {
     if (baseDir === "src/app" && isPathWithin(target, "app")) {
       throw new Error(`Init target ${target} would create a root app and hide src/app.`);
     }
-    let parent = path.dirname(path.resolve(target));
-    while (!fs.existsSync(parent) && parent !== path.dirname(parent)) {
-      parent = path.dirname(parent);
-    }
-    if (!fs.statSync(parent).isDirectory()) {
-      throw new Error(`Init target ${target} has a parent that is not a directory.`);
-    }
   }
-  for (const target of targetKeys) {
-    let parent = path.dirname(target);
-    while (parent !== path.dirname(parent)) {
-      if (targetKeys.has(generatedTargetKey(parent))) {
-        throw new Error(`Init target collision: ${parent} is also a parent directory.`);
-      }
-      parent = path.dirname(parent);
-    }
-  }
+  assertTargetParents(targetKeys, "Init");
   if (!force && fs.existsSync(config.outputPath)) return null;
 
   return { generatedTargets, protectedFilePaths: validateGeneratedTargets(generatedTargets) };
