@@ -42,29 +42,46 @@ test.describe("Example pages", () => {
     await expect(
       page.getByText("This page calls the live integration routes through"),
     ).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Narrow procedure GET" })).toBeVisible();
+    const user = page.getByRole("region", { name: "Narrow procedure GET" });
     await expect(
-      page.getByRole("heading", {
-        name: "POST with typed body, headers, and cookies",
-      }),
+      user.getByText("/api/procedure-contract/demo-user?includePosts=true"),
     ).toBeVisible();
-    await expect(
-      page.getByRole("heading", {
-        name: "Shared guardedRouteProcedure adds richer error unions",
-      }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", {
-        name: "Custom validation branch via raw NextResponse.json(...)",
-      }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", {
-        name: "Plain Response.json route stays broad",
-      }),
-    ).toBeVisible();
-    await expect(page.getByText('"source": "procedure-validation-branch"')).toBeVisible();
-    await expect(page.getByText("PlanRequiredBody, 402")).toBeVisible();
-    await expect(page.getByText('"code": "UNAUTHORIZED"')).toBeVisible();
+    await expect(user.getByRole("definition").first()).toHaveText("200");
+    await expect(user.getByText('"includePosts": true')).toBeVisible();
+
+    const submit = page.getByRole("region", { name: "POST with typed body, headers, and cookies" });
+    await expect(submit.getByRole("definition").first()).toHaveText("201");
+    await expect(submit.getByText(/\$post\(/)).toContainText('"x-procedure-test": "page-demo"');
+    await expect(submit.getByText('"source": "procedure-submit"')).toContainText(
+      '"session": "cookie-demo"',
+    );
+
+    const guarded = page.getByRole("region", {
+      name: "Shared guardedRouteProcedure adds richer error unions",
+    });
+    await expect(guarded.getByText("402 PLAN_REQUIRED")).toBeVisible();
+    await expect(guarded.getByRole("definition").first()).toHaveText("401");
+    await expect(guarded.getByText('"code": "UNAUTHORIZED"')).toBeVisible();
+
+    const invalid = page.getByRole("region", {
+      name: "Custom validation branch via raw NextResponse.json(...)",
+    });
+    await expect(invalid.getByText("HttpStatusCode", { exact: true })).toBeVisible();
+    await expect(invalid.getByRole("definition").first()).toHaveText("422");
+    await expect(invalid.getByText('"source": "procedure-validation-branch"')).toContainText(
+      '"receivedPage": "0"',
+    );
+
+    const native = page.getByRole("region", { name: "Plain Response.json route stays broad" });
+    await expect(native.getByText("HttpStatusCode", { exact: true })).toBeVisible();
+    await expect(native.getByRole("definition").first()).toHaveText("200");
+    await expect(native.getByText('"source": "response-json"')).toBeVisible();
+
+    const redirect = page.getByRole("region", {
+      name: "Redirect helper keeps an exact redirect type",
+    });
+    await expect(redirect.getByRole("definition").first()).toHaveText("307");
+    await expect(redirect.getByText("http://127.0.0.1:3000/feed")).toBeVisible();
+    await expect(redirect.getByText("(empty body)")).toBeVisible();
   });
 });
