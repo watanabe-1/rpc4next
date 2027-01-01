@@ -22,6 +22,7 @@ type ResponseHelperKind = "body" | "json" | "text" | "redirect";
 
 type ResponseHelperMetadata = {
   kind: ResponseHelperKind;
+  inferredContentType?: string | null;
   payload?: unknown;
 };
 
@@ -59,7 +60,7 @@ const isHttpStatusCode = (value: unknown): value is HttpStatusCode => {
 
 const resolvedHeaders = (
   init?: HttpStatusCode | TypedResponseInit<HttpStatusCode, ContentType>,
-): ResponseInit | undefined => {
+): (ResponseInit & { headers?: Headers }) | undefined => {
   if (!init) return init;
 
   if (isHttpStatusCode(init)) {
@@ -94,18 +95,22 @@ export const createResponseHelpers = <
     >(
       data: TData,
       init?: TStatus | TypedResponseInit<TStatus, TContentType>,
-    ) =>
-      attachResponseHelperMetadata<TypedBodyResponse<TData, TStatus, TContentType>, TData>(
-        new NextResponse<TData>(data, resolvedHeaders(init)) as TypedBodyResponse<
-          TData,
-          TStatus,
-          TContentType
-        >,
-        {
-          kind: "body",
-          payload: data,
-        },
-      )) as ResponseHelpers<TJson>["body"],
+    ) => {
+      const resolvedInit = resolvedHeaders(init);
+      const response = new NextResponse<TData>(data, resolvedInit) as TypedBodyResponse<
+        TData,
+        TStatus,
+        TContentType
+      >;
+
+      return attachResponseHelperMetadata(response, {
+        kind: "body",
+        payload: data,
+        inferredContentType: resolvedInit?.headers?.has("content-type")
+          ? null
+          : response.headers.get("content-type"),
+      });
+    }) as ResponseHelpers<TJson>["body"],
 
     json: (<TData, TStatus extends HttpStatusCode = 200>(
       data: TData,
