@@ -23,65 +23,41 @@ import type { ResponseHelpers } from "./types";
 
 type RouteContextResponseHelpers = ResponseHelpers;
 
-export const procedureStepsSymbol = Symbol("procedure steps");
-export type ProcedureStep = { target: ProcedureInputTarget } | { middleware: number };
-
-export const getProcedureSteps = (
-  definition: ProcedureDefinition,
-  middlewareCount = 0,
-): readonly ProcedureStep[] => {
-  const targets: readonly ProcedureInputTarget[] = [
-    "params",
-    "query",
-    "json",
-    "formData",
-    "headers",
-    "cookies",
-  ];
-  const steps = (
-    definition as ProcedureDefinition & {
-      [procedureStepsSymbol]?: readonly ProcedureStep[];
-    }
-  )[procedureStepsSymbol];
-  if (steps !== undefined) {
-    const recordedTargets = new Set(
-      steps.flatMap((step) => ("target" in step ? [step.target] : [])),
-    );
-    const recordedMiddleware = new Set(
-      steps.flatMap((step) => ("middleware" in step ? [step.middleware] : [])),
-    );
-
-    return [
-      ...steps,
-      ...targets
-        .filter((target) => definition.input?.contracts?.[target] && !recordedTargets.has(target))
-        .map((target) => ({ target })),
-      ...Array.from({ length: middlewareCount }, (_, middleware) => middleware)
-        .filter((middleware) => !recordedMiddleware.has(middleware))
-        .map((middleware) => ({ middleware })),
-    ];
-  }
-
-  // Procedures constructed without the builder retain the original execution order.
-  return [
-    ...targets
-      .filter((target) => definition.input?.contracts?.[target])
-      .map((target) => ({ target })),
-    ...Array.from({ length: middlewareCount }, (_, middleware) => ({ middleware })),
-  ];
+const procedureStepsSymbol = Symbol("procedure steps");
+type ProcedureStep = { target: ProcedureInputTarget } | { middleware: number };
+type OrderedDefinition = ProcedureDefinition & {
+  [procedureStepsSymbol]?: readonly ProcedureStep[];
 };
 
-export const withProcedureStep = <T extends ProcedureDefinition>(
+// Fallback order for contracts supplied outside the builder.
+const inputTargets = ["params", "query", "json", "formData", "headers", "cookies"] as const;
+
+export const getProcedureSteps = (
+  definition: OrderedDefinition,
+  middlewareCount = 0,
+): readonly ProcedureStep[] => {
+  const steps = [...(definition[procedureStepsSymbol] ?? [])];
+  const recorded = new Set<ProcedureInputTarget | number>();
+  for (const step of steps) {
+    recorded.add("target" in step ? step.target : step.middleware);
+  }
+
+  for (const target of inputTargets) {
+    if (definition.input?.contracts?.[target] && !recorded.has(target)) steps.push({ target });
+  }
+  for (let middleware = 0; middleware < middlewareCount; middleware++) {
+    if (!recorded.has(middleware)) steps.push({ middleware });
+  }
+
+  return steps;
+};
+
+export const withProcedureStep = <T extends OrderedDefinition>(
   definition: T,
   step: ProcedureStep,
 ): T => ({
   ...definition,
-  [procedureStepsSymbol]: [
-    ...((definition as T & { [procedureStepsSymbol]?: readonly ProcedureStep[] })[
-      procedureStepsSymbol
-    ] ?? []),
-    step,
-  ],
+  [procedureStepsSymbol]: [...(definition[procedureStepsSymbol] ?? []), step],
 });
 
 export const withProcedureMethod = <
@@ -285,26 +261,4 @@ export const normalizeProcedureResult = (
     headersInit: result.headers,
     status: result.status,
   });
-};
-
-export const executePipeline = async <TContext, TResult, TTerminal extends TResult>(
-  steps: readonly ((context: TContext) => TResult | Promise<TResult>)[],
-  context: TContext,
-  options: {
-    isTerminal: (result: TResult) => result is TTerminal;
-    applyResult?: (context: TContext, result: Exclude<TResult, TTerminal>) => void;
-    handler?: (context: TContext) => TTerminal | Promise<TTerminal>;
-  },
-): Promise<TTerminal | undefined> => {
-  for (const step of steps) {
-    const result = await step(context);
-
-    if (options.isTerminal(result)) {
-      return result;
-    }
-
-    options.applyResult?.(context, result as Exclude<TResult, TTerminal>);
-  }
-
-  return options.handler?.(context);
 };

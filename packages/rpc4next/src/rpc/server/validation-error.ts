@@ -6,7 +6,7 @@ import type {
   RpcErrorEnvelope,
 } from "./error";
 import type { ProcedureInputTarget, ProcedureValidationErrorHandler } from "./procedure-types";
-import type { StandardSchemaV1Issue } from "./standard-schema";
+import { getStandardSchemaMessage, type StandardSchemaV1Issue } from "./standard-schema";
 import type { TypedNextResponse } from "./types";
 
 /** Sanitized validation issue returned by the default rpc4next validation handler. */
@@ -54,7 +54,7 @@ export const createRpcValidationErrorHandler = <
 > =>
   (({ issues = [], response, target }) =>
     response.error("BAD_REQUEST" as RpcErrorCode<TErrorCatalog>, {
-      message: issues[0]?.message ?? "Validation failed.",
+      message: getStandardSchemaMessage(issues),
       details: {
         target,
         issues: issues.map(({ message, path }) => ({

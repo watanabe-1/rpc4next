@@ -1,3 +1,5 @@
+import { collectRepeatedValues } from "./entries";
+
 /**
  * Converts a `URLSearchParams` instance into a plain object.
  *
@@ -33,20 +35,4 @@
  */
 export const searchParamsToObject = <T extends Record<string, string | string[] | undefined>>(
   searchParams: URLSearchParams,
-): T => {
-  const params: Record<string, string | string[]> = Object.create(null);
-
-  searchParams.forEach((value, key) => {
-    const existing = params[key];
-
-    if (existing === undefined) {
-      params[key] = value;
-    } else if (Array.isArray(existing)) {
-      existing.push(value);
-    } else {
-      params[key] = [existing, value];
-    }
-  });
-
-  return params as T;
-};
+): T => collectRepeatedValues(searchParams.entries()) as T;

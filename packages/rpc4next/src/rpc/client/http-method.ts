@@ -1,6 +1,7 @@
 import type { ContentType } from "../lib/content-type-types";
 import { normalizeHeaders } from "../lib/headers";
 import { deepMerge } from "./client-utils";
+import { buildRequestHeaders } from "./request-headers";
 import type {
   JsonBodyOptions,
   PathParamsInput,
@@ -20,60 +21,33 @@ type ExtendedBodyOptions = JsonBodyOptions & {
   raw?: BodyInit;
 };
 
-/** Remove headers/headersInit from a RequestInit-like object (typed, no any). */
-const stripHeaders = (
-  init?: TypedRequestInit,
-): Omit<TypedRequestInit, "headers" | "headersInit"> => {
-  if (!init) return {};
-  const { headers: _h, headersInit: _hi, ...rest } = init;
+const splitInit = (input?: TypedRequestInit) => {
+  const { headers, headersInit, ...init } = input ?? {};
 
-  return rest;
+  return { init, headers: normalizeHeaders(headers ?? headersInit) };
 };
 
-/** Whether the user already set Content-Type (case-insensitive). */
-const hasUserContentType = (h: Record<string, string>): boolean => {
-  // normalizeHeaders lowercases keys, but be defensive:
-  if ("content-type" in h) return true;
-
-  return Object.keys(h).some((k) => k.toLowerCase() === "content-type");
-};
-
-const isBrowserRuntime = () => {
-  if (typeof window !== "undefined" && typeof document !== "undefined") return true;
-  const worker = globalThis as typeof globalThis & {
-    WorkerGlobalScope?: new (...args: never[]) => object;
-    self?: { navigator?: { product?: string } };
-  };
-
-  // Browser WorkerNavigator.product is "Gecko"; server worker scopes may also expose
-  // WorkerGlobalScope without implementing the browser's WorkerNavigator.
-  return (
-    typeof worker.WorkerGlobalScope === "function" &&
-    worker.self instanceof worker.WorkerGlobalScope &&
-    worker.self.navigator?.product === "Gecko"
-  );
-};
-
-const omitCookieHeader = (headers: Record<string, string>) => {
-  const { cookie: _cookie, ...headersWithoutCookie } = headers;
-
-  return headersWithoutCookie;
-};
-
-const cookieNamePattern = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
-const cookieValuePattern = /^[\u0021\u0023-\u002B\u002D-\u003A\u003C-\u005B\u005D-\u007E]*$/;
-
-const serializeCookiePair = ([name, rawValue]: [string, unknown]) => {
-  const value = String(rawValue);
-
-  if (!cookieNamePattern.test(name)) {
-    throw new TypeError(`Invalid cookie name: ${name}`);
+const serializeBody = (
+  body?: ExtendedBodyOptions,
+): { value?: BodyInit; contentType?: ContentType } => {
+  if (body?.json !== undefined) {
+    return { value: JSON.stringify(body.json), contentType: "application/json" };
   }
-  if (!cookieValuePattern.test(value)) {
-    throw new TypeError(`Invalid cookie value for "${name}".`);
+  if (typeof body?.text === "string") {
+    return { value: body.text, contentType: "text/plain; charset=utf-8" };
+  }
+  if (body?.formData instanceof FormData) {
+    // Fetch supplies the multipart boundary.
+    return { value: body.formData };
+  }
+  if (body?.urlencoded instanceof URLSearchParams) {
+    return {
+      value: body.urlencoded,
+      contentType: "application/x-www-form-urlencoded; charset=UTF-8",
+    };
   }
 
-  return `${name}=${value}`;
+  return { value: body?.raw };
 };
 
 /**
@@ -96,11 +70,9 @@ export const httpMethod = (
 ) => {
   const method = key.replace(/^\$/, "").toUpperCase();
   const buildUrl = createUrl(paths, params, dynamicKeys);
-  const defaultInit = defaultOptions.init;
-  const defaultInitWithoutHeaders = stripHeaders(defaultInit);
-  const defaultHeaders = normalizeHeaders(defaultInit?.headers ?? defaultInit?.headersInit);
+  const defaults = splitInit(defaultOptions.init);
 
-  return (
+  return async (
     methodParam?: {
       url?: UrlOptions;
       body?: ExtendedBodyOptions;
@@ -108,137 +80,44 @@ export const httpMethod = (
     },
     options?: RpcClientOptions,
   ) => {
-    return (async () => {
-      // Build URL (path + query from url options)
-      const urlObj = buildUrl(methodParam?.url);
+    const { path } = buildUrl(methodParam?.url);
+    const providedFetch = options?.fetch ?? defaultOptions.fetch;
+    const send = providedFetch ?? fetch;
+    const overrides = splitInit(options?.init);
+    const headers = buildRequestHeaders(
+      defaults.headers,
+      overrides.headers,
+      methodParam?.requestHeaders,
+      defaultOptions.cookieMode,
+      providedFetch,
+    );
+    const body = serializeBody(methodParam?.body);
+    const init: TypedRequestInit = deepMerge(defaults.init, overrides.init);
+    init.method = method;
 
-      // Select fetch implementation
-      const providedFetch = options?.fetch ?? defaultOptions.fetch;
-      const customFetch = providedFetch ?? fetch;
+    if (method === "GET" || method === "HEAD") {
+      delete init.body;
+    } else if (body.value !== undefined) {
+      init.body = body.value;
+      if (body.value && body.contentType && !("content-type" in headers)) {
+        headers["content-type"] = body.contentType;
+      }
+    }
 
-      // --- Merge headers (default < options.init < methodParam.requestHeaders)
-      const innerInit = options?.init;
+    if (Object.keys(headers).length) init.headers = headers;
 
-      const innerHeaders = normalizeHeaders(innerInit?.headers ?? innerInit?.headersInit);
-      const methodParamHeaderEntries = Object.entries(
-        (methodParam?.requestHeaders?.headers as Record<string, string | undefined>) ?? {},
-      ).filter((entry): entry is [string, string] => entry[1] !== undefined);
-      const methodParamHeaders = normalizeHeaders(Object.fromEntries(methodParamHeaderEntries));
-
-      // Start from low precedence and overlay higher precedence
-      const mergedHeaders: Record<string, string> = {
-        ...defaultHeaders,
-        ...innerHeaders,
-        ...methodParamHeaders,
-      };
-
-      const headersWithCookies = (() => {
-        if (defaultOptions.cookieMode === "explicit" && isBrowserRuntime()) {
-          throw new Error(
-            'cookieMode "explicit" is not supported in browser runtimes; use "managed".',
-          );
-        }
-
-        if (defaultOptions.cookieMode !== "explicit") {
-          if (methodParam?.requestHeaders?.cookies !== undefined) {
-            throw new TypeError(
-              'Cookie arguments are not supported in "managed" mode; remove them or use cookieMode: "explicit" on the server.',
-            );
-          }
-
-          return isBrowserRuntime() && !providedFetch
-            ? omitCookieHeader(mergedHeaders)
-            : mergedHeaders;
-        }
-
-        // ---- Cookies: merge (existing cookie header + methodParam cookies map)
-        const existingCookie = mergedHeaders.cookie;
-        const methodParamCookies = methodParam?.requestHeaders?.cookies;
-        if (!methodParamCookies || Object.keys(methodParamCookies).length === 0) {
-          return mergedHeaders;
-        }
-
-        const cookieFromMap = Object.entries(methodParamCookies)
-          .filter(([, value]) => value !== undefined)
-          .map(serializeCookiePair)
-          .join("; ");
-
-        if (!cookieFromMap) return mergedHeaders;
-
-        return {
-          ...mergedHeaders,
-          cookie: existingCookie ? `${existingCookie}; ${cookieFromMap}` : cookieFromMap,
-        };
-      })();
-
-      // --- Body & content-type inference
-      let bodyInit: BodyInit | undefined;
-      let inferredContentType: ContentType | undefined;
-
-      const b = methodParam?.body;
-
-      if (b?.json !== undefined) {
-        bodyInit = JSON.stringify(b.json);
-        inferredContentType = "application/json";
-      } else if (typeof b?.text === "string") {
-        bodyInit = b.text;
-        inferredContentType = "text/plain; charset=utf-8";
-      } else if (b?.formData instanceof FormData) {
-        bodyInit = b.formData; // boundary is auto-generated; do not set Content-Type explicitly
-        inferredContentType = undefined;
-      } else if (b?.urlencoded instanceof URLSearchParams) {
-        bodyInit = b.urlencoded;
-        inferredContentType = "application/x-www-form-urlencoded; charset=UTF-8";
-      } else if (b?.raw !== undefined) {
-        bodyInit = b.raw;
-        inferredContentType = undefined;
+    try {
+      return await send(path, init);
+    } catch (err) {
+      if (
+        (typeof err === "object" && err !== null && "name" in err && err.name === "AbortError") ||
+        (init.signal?.aborted && err === init.signal.reason)
+      ) {
+        throw err;
       }
 
-      // Do not attach a body to GET or HEAD requests
-      if (method === "GET" || method === "HEAD") {
-        bodyInit = undefined;
-      }
-
-      // Only set Content-Type when the user hasn't specified one
-      if (!hasUserContentType(headersWithCookies) && bodyInit && inferredContentType) {
-        headersWithCookies["content-type"] = inferredContentType;
-      }
-
-      // --- Build final init
-      const mergedInit: TypedRequestInit = deepMerge(
-        defaultInitWithoutHeaders,
-        stripHeaders(innerInit),
-      );
-      mergedInit.method = method;
-
-      if (method === "GET" || method === "HEAD") {
-        delete mergedInit.body;
-      }
-
-      if (Object.keys(headersWithCookies).length > 0) {
-        mergedInit.headers = headersWithCookies;
-      }
-      if (bodyInit !== undefined) {
-        mergedInit.body = bodyInit;
-      }
-
-      // ---- Fetch with helpful error surface
-      try {
-        return await customFetch(urlObj.path, mergedInit);
-      } catch (err) {
-        if (
-          (typeof err === "object" && err !== null && "name" in err && err.name === "AbortError") ||
-          (mergedInit.signal?.aborted && err === mergedInit.signal.reason)
-        ) {
-          throw err;
-        }
-
-        // Surface method and URL for easier debugging
-        const msg = err instanceof Error ? err.message : String(err);
-        throw new Error(`[httpMethod] ${method} ${urlObj.path} failed: ${msg}`, {
-          cause: err,
-        });
-      }
-    })();
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new Error(`[httpMethod] ${method} ${path} failed: ${msg}`, { cause: err });
+    }
   };
 };

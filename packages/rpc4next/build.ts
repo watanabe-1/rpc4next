@@ -1,21 +1,3 @@
-import { build } from "esbuild";
+import { buildLibrary } from "../build-utils";
 
-import { globEntryPoints, libraryBuildOptions, mergeBuildOptions } from "../build-utils";
-
-const entries = await globEntryPoints([
-  "src/rpc/**/*.ts",
-  "!src/**/types.ts",
-  "!src/**/*-types.ts",
-  "!src/**/*.test.ts",
-]);
-
-await build(
-  mergeBuildOptions(
-    {
-      entryPoints: entries,
-      platform: "neutral",
-      bundle: false,
-    },
-    libraryBuildOptions,
-  ),
-);
+await buildLibrary(["src/rpc/**/*.ts", "!src/**/types.ts", "!src/**/*-types.ts"]);

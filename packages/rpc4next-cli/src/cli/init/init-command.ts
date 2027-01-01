@@ -1,14 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { getConfigPath, loadCliConfig } from "../config.js";
+import { EXIT_FAILURE, EXIT_SUCCESS } from "../constants.js";
 import {
+  findPathOutsideCwd,
   getRealPathForContainment,
   isSameFilePath,
   isValidParamsFileName,
   isWithinCwd,
-} from "../cli-handler.js";
-import { getConfigPath, loadCliConfig } from "../config.js";
-import { EXIT_FAILURE, EXIT_SUCCESS } from "../constants.js";
+} from "../core/cli-paths.js";
 import { generatePathStructure } from "../core/generate-path-structure.js";
 import {
   assertNotNextReservedFile,
@@ -57,21 +58,19 @@ const resolveInitConfig = (options: InitCommandOptions): InitConfig => {
     outputPath: existing.outputPath ?? INIT_GENERATED_RPC_PATH,
     ...(!hasConfig ? { paramsFile: INIT_PARAMS_FILE } : {}),
   };
-  for (const [field, target] of Object.entries({
-    baseDir,
-    outputPath: config.outputPath,
-    ...(config.testManifestOutputPath
-      ? { testManifestOutputPath: config.testManifestOutputPath }
-      : {}),
-  })) {
-    if (!isWithinCwd(path.resolve(target))) {
-      throw new Error(`${field} must be inside the current working directory.`);
-    }
-  }
+  const outside = findPathOutsideCwd(config);
+  if (outside) throw new Error(`${outside} must be inside the current working directory.`);
   if (config.paramsFile && !isValidParamsFileName(config.paramsFile)) {
     throw new Error("paramsFile must be a filename, not a path.");
   }
   if (config.paramsFile) assertNotNextReservedFile(path.join(baseDir, config.paramsFile));
+  validateInitTargets(config, options.force);
+
+  return config;
+};
+
+const validateInitTargets = (config: InitConfig, force = false) => {
+  const { baseDir } = config;
   const contractTargets = generatePathStructure(
     toPosixPath(path.resolve(config.outputPath)),
     toPosixPath(path.resolve(baseDir)),
@@ -120,10 +119,7 @@ const resolveInitConfig = (options: InitCommandOptions): InitConfig => {
       parent = path.dirname(parent);
     }
   }
-  if (options.force || !fs.existsSync(config.outputPath))
-    validateGeneratedTargets(generatedTargets);
-
-  return config;
+  if (force || !fs.existsSync(config.outputPath)) validateGeneratedTargets(generatedTargets);
 };
 
 const logInitFile = (logger: Logger, status: InitFileStatus, filePath: string) => {

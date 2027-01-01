@@ -3,60 +3,20 @@ import type { PathParamsInput, UrlOptions, UrlResult } from "./types";
 
 type PathParamsOutput = Record<string, string | string[] | undefined>;
 
-/**
- * Builds a URL suffix string from optional query and hash values.
- *
- * This utility generates the trailing portion of a URL, consisting of: - A query string (e.g.
- * `?key=value&foo=bar`) - A hash fragment (e.g. `#section`)
- *
- * If both are present, they are concatenated in the order: `?query#hash`.
- *
- * If `url` is `undefined` or neither `query` nor `hash` is provided, an empty string is returned.
- *
- * @example
- *   buildUrlSuffix({
- *     query: { page: "1", sort: "asc" },
- *     hash: "top",
- *   });
- *   // => "?page=1&sort=asc#top"
- *
- * @example
- *   buildUrlSuffix({ hash: "section" });
- *   // => "#section"
- *
- * @example
- *   buildUrlSuffix();
- *   // => ""
- *
- * @param url - Optional URL options containing query parameters and/or a hash fragment.
- * @returns A URL suffix string beginning with `?` and/or `#`, or an empty string if none exist.
- */
 const buildUrlSuffix = (url?: UrlOptions) => {
   if (!url) return "";
-  const queryInput = url.query as Record<string, string | string[] | undefined> | undefined;
+  const queryInput = (url.query ?? {}) as Record<string, string | string[] | undefined>;
   let searchParams: URLSearchParams | undefined;
 
-  if (queryInput) {
-    for (const key in queryInput) {
-      if (!Object.hasOwn(queryInput, key)) {
-        continue;
-      }
+  for (const key in queryInput) {
+    if (!Object.hasOwn(queryInput, key)) continue;
+    const value = queryInput[key];
+    if (value === undefined) continue;
 
-      const value = queryInput[key];
-      if (value === undefined) {
-        continue;
-      }
-
-      searchParams ??= new URLSearchParams();
-
-      if (Array.isArray(value)) {
-        for (const item of value) {
-          searchParams.append(key, item);
-        }
-
-        continue;
-      }
-
+    searchParams ??= new URLSearchParams();
+    if (Array.isArray(value)) {
+      for (const item of value) searchParams.append(key, item);
+    } else {
       searchParams.append(key, value);
     }
   }
@@ -67,47 +27,8 @@ const buildUrlSuffix = (url?: UrlOptions) => {
   return query + hash;
 };
 
-/**
- * Replaces dynamic route segment markers in a base path string.
- *
- * This utility transforms special placeholder patterns in `basePath` into concrete replacement
- * strings.
- *
- * It supports three types of dynamic segments:
- *
- * - **Optional catch-all**: `"/_____<name>"` (5 underscores)
- * - **Catch-all**: `"/___<name>"` (3 underscores)
- * - **Dynamic segment**: `"/_<name>"` (1 underscore)
- *
- * Each matched segment (including its leading slash) is replaced with the corresponding value from
- * the `replacements` object.
- *
- * Replacement is performed in the following order:
- *
- * 1. OptionalCatchAll
- * 2. CatchAll
- * 3. Dynamic
- *
- * This ordering ensures that longer patterns are processed before shorter ones to avoid partial
- * matching.
- *
- * @example
- *   ```ts
- *   replaceDynamicSegments("/users/_id/posts/___slug/files/_____path", {
- *     dynamic: ":id",
- *     catchAll: "*",
- *     optionalCatchAll: "**",
- *   });
- *   ```;
- *
- * @param basePath - The path string containing dynamic segment markers.
- * @param replacements - Replacement strings for each dynamic segment type.
- * @param replacements.optionalCatchAll - Replacement for `"/_____<name>"` segments.
- * @param replacements.catchAll - Replacement for `"/___<name>"` segments.
- * @param replacements.dynamic - Replacement for `"/_<name>"` segments.
- * @returns A new path string with all dynamic segment markers replaced.
- */
-const safeDecodeSegment = (value: string) => {
+/** Keep malformed escapes intact when reading static segments or matching test requests. */
+export const safeDecodeSegment = (value: string) => {
   try {
     return decodeURIComponent(value);
   } catch {
@@ -171,6 +92,17 @@ const getPathnameSegment = (segment: string) => {
   return safeDecodeSegment(segment);
 };
 
+const getPathParams = (params: PathParamsInput): PathParamsOutput => {
+  const cleanedParams: PathParamsOutput = Object.create(null);
+  for (const key in params) {
+    const cleanedKey = getParamName(key);
+    const value = params[key];
+    cleanedParams[cleanedKey] = typeof value === "number" ? String(value) : value;
+  }
+
+  return cleanedParams;
+};
+
 /**
  * Creates a URL builder for a route definition.
  *
@@ -197,7 +129,7 @@ const getPathnameSegment = (segment: string) => {
  *
  * @example
  *   ```ts
- *   const build = createUrl(["https://example.com", "users", "id"], { id: "a b" }, ["id"]);
+ *   const build = createUrl(["https://example.com", "users", "_id"], { _id: "a b" }, ["_id"]);
  *
  *   const result = build({ query: { page: "1" } });
  *   // result.path: "https://example.com/users/a%20b?page=1"
@@ -212,6 +144,8 @@ const getPathnameSegment = (segment: string) => {
  *   `string[]`, or `undefined` depending on the segment type.
  * @param dynamicKeys - Keys representing dynamic segments present in the path, used to substitute
  *   values from `params`.
+ * @param dynamicIndexes - Exact positions for file-based tests where a static segment may have the
+ *   same spelling as a dynamic key.
  * @returns A builder function that accepts URL options and returns a `UrlResult`.
  */
 export const createUrl = (
@@ -259,12 +193,7 @@ export const createUrl = (
 
   const dynamicPath = buildPathFromSegments(routeSegments);
   const pathname = buildPathFromSegments(pathnameSegments);
-  const cleanedParams: PathParamsOutput = Object.create(null);
-  for (const key in params) {
-    const cleanedKey = getParamName(key);
-    const value = params[key];
-    cleanedParams[cleanedKey] = typeof value === "number" ? String(value) : value;
-  }
+  const cleanedParams = getPathParams(params);
   const basePath = baseUrl ? baseUrl.replace(/\/$/, "") : undefined;
 
   return (url?: UrlOptions) => {

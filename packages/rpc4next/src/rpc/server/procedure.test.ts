@@ -10,6 +10,7 @@ import {
   type ProcedureOnErrorResult,
 } from "./on-error";
 import { createPageProcedure, createRouteProcedure, procedure } from "./procedure";
+import { getProcedureDefinition } from "./procedure-definition";
 import type {
   ProcedureInputTarget,
   ProcedureRouteContract,
@@ -990,6 +991,24 @@ describe("procedure builder type definitions", () => {
 
     expectTypeOf(publicProcedure.definition).toExtend<object>();
     expectTypeOf(editorProcedure.definition).toExtend<object>();
+  });
+
+  it("binds each terminal to its HTTP method and metadata", () => {
+    const handled = procedure.forRoute(staticPageRouteContract).handle(() => ({ body: "ok" }));
+    const options = { onError: defaultProcedureOnError };
+    const routes = {
+      GET: handled.get(options),
+      HEAD: handled.head(options),
+      POST: handled.post(options),
+      PUT: handled.put(options),
+      PATCH: handled.patch(options),
+      DELETE: handled.delete(options),
+    };
+
+    for (const [method, exports] of Object.entries(routes)) {
+      expect(Object.keys(exports)).toEqual([method]);
+      expect(getProcedureDefinition(Object.values(exports)[0])?.method).toBe(method);
+    }
   });
 
   it("adds method terminal sugar without changing validated input and output inference", () => {

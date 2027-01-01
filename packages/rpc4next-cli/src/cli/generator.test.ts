@@ -33,7 +33,7 @@ describe("generate", () => {
     vi.clearAllMocks();
   });
 
-  it("warns in generation and check, including cached watch scans", () => {
+  it("warns in generation and check, including repeated generation", () => {
     const tmpDir = makeTempDir();
     const appDir = path.join(tmpDir, "app");
     const output = path.join(tmpDir, "src", "rpc.ts");
@@ -44,10 +44,10 @@ describe("generate", () => {
       readNextRouteTable.mockReturnValue(
         routeTable(appDir, [{ pathname: "/api", file: "api/route.ts" }]),
       );
-      generate({ ...options, preserveCache: true });
+      generate(options);
       expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("./handlers"));
       logger.warn.mockClear();
-      generate({ ...options, preserveCache: true });
+      generate(options);
       expect(logger.warn).toHaveBeenCalledTimes(1);
       logger.warn.mockClear();
       expect(checkGenerated(options)).toBe(true);
@@ -467,7 +467,6 @@ describe("generate", () => {
         outputPath: output,
         paramsFileName,
         logger,
-        preserveCache: true,
       });
 
       if (removed) {
@@ -479,7 +478,6 @@ describe("generate", () => {
         outputPath: output,
         paramsFileName,
         logger,
-        preserveCache: true,
       });
 
       expect(fs.existsSync(staleFilePath)).toBe(false);
@@ -524,7 +522,7 @@ describe("generate", () => {
           ["users", "keep"].map((name) => ({ pathname: `/${name}`, file: `${name}/route.ts` })),
         ),
       );
-      generate({ ...options, preserveCache: true });
+      generate(options);
       expect(fs.existsSync(path.join(oldDir, contractName))).toBe(true);
       fs.mkdirSync(path.dirname(movedDir), { recursive: true });
       fs.renameSync(oldDir, movedDir);
@@ -533,7 +531,7 @@ describe("generate", () => {
       readNextRouteTable.mockReturnValue(
         routeTable(appDir, [{ pathname: "/keep", file: "keep/route.ts" }]),
       );
-      generate({ ...options, preserveCache: true });
+      generate(options);
 
       expect(fs.existsSync(path.join(movedDir, contractName))).toBe(false);
       expect(fs.existsSync(path.join(appDir, "keep", contractName))).toBe(true);
@@ -547,7 +545,6 @@ describe("generate", () => {
       expect(fs.readFileSync(path.join(tmpDir, "outside", contractName), "utf8")).toBe(
         otherContent,
       );
-      // checkGenerated clears scan caches, so run it only after testing the warm generation.
       expect(checkGenerated(options)).toBe(true);
     } finally {
       cleanupTempDir(tmpDir);
@@ -625,7 +622,6 @@ describe("generate", () => {
         baseDir: appDir,
         outputPath: path.join(tmpDir, "src", "generated", "rpc.ts"),
         logger,
-        preserveCache: true,
       };
 
       generate({ ...options, paramsFileName: firstName });

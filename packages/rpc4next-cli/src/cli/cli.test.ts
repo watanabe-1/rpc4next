@@ -196,6 +196,8 @@ describe("runCli", () => {
 
   it.each([
     { argv: ["node", "cli", "src", "types.ts", "-p"], expected: true },
+    { argv: ["src", "types.ts", "-p=file=name.ts"], expected: "file=name.ts" },
+    { argv: ["src", "types.ts", "-p", "one.ts", "--params-file=two.ts"], expected: "two.ts" },
     {
       argv: ["node", "cli", "src", "types.ts", "-p", "foo.ts"],
       expected: "foo.ts",
@@ -295,7 +297,13 @@ describe("runCli", () => {
     expect(() => runCli(["--help"])).toThrow(ExitSignal);
 
     expect(handleCliSpy).not.toHaveBeenCalled();
-    expect(mockLogger.info).toHaveBeenCalled();
+    expect(mockLogger.info).toHaveBeenCalledWith(expect.stringContaining("next typegen"));
+    expect(mockLogger.info).toHaveBeenCalledWith(
+      expect.stringContaining("--params-file <filename>"),
+    );
+    expect(mockLogger.info).toHaveBeenCalledWith(
+      expect.stringContaining("--params-file route-contract.ts"),
+    );
     expect(exitSpy).toHaveBeenCalledWith(0);
   });
 

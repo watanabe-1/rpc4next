@@ -56,6 +56,24 @@ describe("scanEndpointFile", () => {
     );
   });
 
+  it("resolves mixed type and value export lists without promoting type-only handlers", () => {
+    const { inputFile, outputFile, rootDir } = createPaths();
+    writeTree(rootDir, {
+      "input.ts": `
+        export { type Search as Query, handle as GET, type Search as POST, Search as RpcContextParams };
+        export { update as PATCH };
+        import type { update } from "./types";
+        interface Search { id: string }
+        function handle() { return new Response(); }
+      `,
+    });
+
+    const result = scanEndpointFile(outputFile, inputFile);
+    expect(result.query?.exportName).toBe("Query");
+    expect(result.routes.map((route) => route.exportName)).toEqual(["GET"]);
+    expect(result.contextParams).toBeUndefined();
+  });
+
   it("should return a query definition for an exported interface", () => {
     const { inputFile, outputFile, rootDir } = createPaths();
     writeTree(rootDir, {

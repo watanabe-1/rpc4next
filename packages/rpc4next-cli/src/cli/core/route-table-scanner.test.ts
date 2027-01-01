@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -49,11 +50,9 @@ describe("metadata-driven RPC generation", () => {
   it("requires explicit page selection and retains each source association", () => {
     const entries = routeTable(path.join(directory, "app"), [
       { pathname: "/same", file: "page.tsx", kind: "page" },
+      { pathname: "/same", file: "other/page.tsx", kind: "page" },
     ]);
-    entries[0]!.sources.push({
-      fullPath: path.join(directory, "app/other/page.tsx"),
-      kind: "page",
-    });
+
     readNextRouteTable.mockReturnValue(entries);
     expect(() =>
       scanRouteTable(path.join(directory, "rpc.ts"), path.join(directory, "app")),
@@ -107,6 +106,20 @@ describe("metadata-driven RPC generation", () => {
       expect(result.paramsTypes[0]!.pathname).toBe(url);
     }
   });
+  it("parses the captured source and only rereads it when validating the snapshot", () => {
+    const app = path.join(directory, "app");
+    const file = path.join(app, "route.api.ts");
+    readNextRouteTable.mockReturnValue(routeTable(app, [{ pathname: "/", file: "route.api.ts" }]));
+    const read = vi.spyOn(fs, "readFileSync");
+    const sourceReads = () => read.mock.calls.filter(([target]) => target === file);
+
+    const result = scanRouteTable(path.join(directory, "rpc.ts"), app);
+    expect(result.pathStructure).toContain('"$get"');
+    expect(sourceReads()).toHaveLength(1);
+    result.validateSnapshot();
+    expect(sourceReads()).toHaveLength(2);
+  });
+
   it("rejects changed source snapshots before publishing", () => {
     readNextRouteTable.mockReturnValue(
       routeTable(path.join(directory, "app"), [{ pathname: "/", file: "route.api.ts" }]),

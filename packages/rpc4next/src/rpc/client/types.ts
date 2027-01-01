@@ -93,23 +93,24 @@ type HttpMethodMapLike = {
 
 type OptionalCatchAllKey = `${typeof OPTIONAL_CATCH_ALL_PREFIX}${string}`;
 type CatchAllKey = `${typeof CATCH_ALL_PREFIX}${string}`;
-type DynamicKey = `${typeof DYNAMIC_PREFIX}${string}`;
+export type DynamicKey = `${typeof DYNAMIC_PREFIX}${string}`;
 
 /** Values accepted by generated dynamic path segment functions. */
 export type PathParamsInput<T = Record<string, string | number | string[] | undefined>> = T;
 
 type ExtractParams<T = unknown> = T extends HasParamsMarker ? T[ParamsKey] : Record<string, string>;
 
+type QueryOptions<TQuery> =
+  AllOptional<TQuery> extends true
+    ? { query?: TQuery; hash?: string }
+    : { query: TQuery; hash?: string };
+
 /** Options accepted by generated `$url(...)` helpers. */
 export type UrlOptions<T = unknown, TQuery = unknown> = T extends HasQueryMarker
-  ? AllOptional<T[QueryKey]> extends true
-    ? { query?: T[QueryKey]; hash?: string }
-    : { query: T[QueryKey]; hash?: string }
+  ? QueryOptions<T[QueryKey]>
   : IsNever<TQuery> extends true
     ? { hash?: string }
-    : AllOptional<TQuery> extends true
-      ? { query?: TQuery; hash?: string }
-      : { query: TQuery; hash?: string };
+    : QueryOptions<TQuery>;
 
 /** Result returned by generated `$url()` helpers for pages and endpoints. */
 export type UrlResult<T = unknown> = {
@@ -121,12 +122,12 @@ export type UrlResult<T = unknown> = {
 };
 
 type IsNever<T> = [T] extends [never] ? true : false;
-type AllOptional<T> = Partial<T> extends T ? true : false;
+export type AllOptional<T> = Partial<T> extends T ? true : false;
 type AwaitedProps<T> = Awaited<T>;
 
 type UrlArgs<T, TQuery, TUrlOptions = UrlOptions<T, TQuery>> =
   AllOptional<TUrlOptions> extends true ? [url?: TUrlOptions] : [url: TUrlOptions];
-type UrlArgsObj<T, TQuery, TUrlOptions = UrlOptions<T, TQuery>> =
+export type UrlArgsObj<T, TQuery, TUrlOptions = UrlOptions<T, TQuery>> =
   AllOptional<TUrlOptions> extends true ? { url?: TUrlOptions } : { url: TUrlOptions };
 
 /** JSON body wrapper accepted by generated mutating RPC methods. */
@@ -151,23 +152,24 @@ type RequestHeadersArgs<THeaders = unknown, TCookies = unknown> =
     : IsNever<TCookies> extends true
       ? Pick<RequestHeadersOptions<THeaders, TCookies>, "headers">
       : RequestHeadersOptions<THeaders, TCookies>;
-type HeadersArgsObj<THeaders = unknown, TCookies = unknown> =
-  IsNever<THeaders> extends true
-    ? IsNever<TCookies> extends true
-      ? unknown
-      : { requestHeaders: RequestHeadersArgs<THeaders, TCookies> }
+type HeadersArgsObj<THeaders, TCookies> =
+  IsNever<THeaders | TCookies> extends true
+    ? unknown
     : { requestHeaders: RequestHeadersArgs<THeaders, TCookies> };
 
-type MethodInitExclusions<TJson, TFormData, TCookies> =
-  | (IsNever<TJson> extends true
-      ? IsNever<TFormData> extends true
-        ? never
-        : "Content-Type"
-      : "Content-Type")
-  | (IsNever<TCookies> extends true ? never : "Cookie");
-type MethodOptionExclusions<TJson, TFormData, THeaders> =
-  | (IsNever<TJson> extends true ? (IsNever<TFormData> extends true ? never : "body") : "body")
-  | (IsNever<THeaders> extends true ? never : "headers" | "headersInit");
+type MethodBodyInput<
+  TMethod extends HttpMethodFuncKey,
+  TTarget extends "json" | "formData",
+  TSchema extends ValidationSchema,
+> = TMethod extends "$get" | "$head" ? never : ValidationInputFor<TTarget, TSchema>;
+
+// Typed inputs own their corresponding fetch options.
+type MethodOptions<TBody, THeaders, TCookies> = RpcClientOptions<
+  | (IsNever<TBody> extends true ? never : "Content-Type")
+  | (IsNever<TCookies> extends true ? never : "Cookie"),
+  | (IsNever<TBody> extends true ? never : "body")
+  | (IsNever<THeaders> extends true ? never : "headers" | "headersInit")
+>;
 
 type HttpMethodsArgs<
   TMethod extends HttpMethodFuncKey,
@@ -175,10 +177,8 @@ type HttpMethodsArgs<
   TValidationSchema extends ValidationSchema,
   TCookieMode extends "explicit" | "managed" = "managed",
   TQuery = ValidationInputFor<"query", TValidationSchema>,
-  TJson = TMethod extends "$get" | "$head" ? never : ValidationInputFor<"json", TValidationSchema>,
-  TFormData = TMethod extends "$get" | "$head"
-    ? never
-    : ValidationInputFor<"formData", TValidationSchema>,
+  TJson = MethodBodyInput<TMethod, "json", TValidationSchema>,
+  TFormData = MethodBodyInput<TMethod, "formData", TValidationSchema>,
   THeaders = ValidationInputFor<"headers", TValidationSchema>,
   TCookies = TCookieMode extends "managed"
     ? never
@@ -188,10 +188,7 @@ type HttpMethodsArgs<
     HeadersArgsObj<THeaders, TCookies>,
 > = [
   ...(AllOptional<TBaseArgs> extends true ? [methodParam?: TBaseArgs] : [methodParam: TBaseArgs]),
-  option?: RpcClientOptions<
-    MethodInitExclusions<TJson, TFormData, TCookies>,
-    MethodOptionExclusions<TJson, TFormData, THeaders>
-  >,
+  option?: MethodOptions<TJson | TFormData, THeaders, TCookies>,
 ];
 
 type InferHttpMethods<T extends HttpMethodMapLike, TCookieMode extends "explicit" | "managed"> = {
@@ -294,11 +291,13 @@ type PathProxyAsFunction<T, TCookieMode extends "explicit" | "managed"> = {
  * including individual catch-all elements. An optional catch-all may be omitted or be an empty
  * array.
  */
-type ParamFunction<T, TParamArgs extends unknown[], TCookieMode extends "explicit" | "managed"> = (
-  ...args: TParamArgs
-) => DynamicPathProxyAsFunction<T, TCookieMode>;
+export type PathParamArgs<K extends DynamicKey> = K extends OptionalCatchAllKey
+  ? [value?: string[]]
+  : K extends CatchAllKey
+    ? [value: [string, ...string[]]]
+    : [value: string | number];
 
-type NonEmptyArray<T> = [T, ...T[]];
+export type PathMarkerKey = QueryKey | ParamsKey | RpcGeneratedSchemaKey | RpcPageRouteKey;
 
 /** Generated client proxy shape where dynamic segments are called as functions. */
 export type DynamicPathProxyAsFunction<
@@ -306,15 +305,11 @@ export type DynamicPathProxyAsFunction<
   TCookieMode extends "explicit" | "managed" = "managed",
 > = Omit<
   (T extends RpcEndpoint ? PathProxyAsFunction<T, TCookieMode> : unknown) & {
-    [K in keyof T]: K extends OptionalCatchAllKey
-      ? ParamFunction<T[K], [value?: string[]], TCookieMode>
-      : K extends CatchAllKey
-        ? ParamFunction<T[K], [value: NonEmptyArray<string>], TCookieMode>
-        : K extends DynamicKey
-          ? ParamFunction<T[K], [value: string | number], TCookieMode>
-          : DynamicPathProxyAsFunction<T[K], TCookieMode>;
+    [K in keyof T]: K extends DynamicKey
+      ? (...args: PathParamArgs<K>) => DynamicPathProxyAsFunction<T[K], TCookieMode>
+      : DynamicPathProxyAsFunction<T[K], TCookieMode>;
   },
-  QueryKey | ParamsKey | RpcGeneratedSchemaKey | RpcPageRouteKey
+  PathMarkerKey
 >;
 
 /** Low-level extension point used by rpc4next proxy factories. */

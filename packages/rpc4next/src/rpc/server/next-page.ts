@@ -3,24 +3,36 @@ import { notFound, redirect, unstable_rethrow } from "next/navigation";
 import { NextRequest } from "next/server";
 
 import { searchParamsToObject } from "../lib/search-params";
-import type { RpcErrorCatalog } from "./error";
+import {
+  applyMiddlewareResult,
+  assertInputSchemas,
+  type ExecutionMiddleware,
+  getOutputSchema,
+  type HandledProcedureCarrier as HandledNextPageProcedureCarrier,
+  type InferProcedureDefinition,
+  type InferProcedureHandlerContext,
+  type InferProcedureHandlerResult,
+  type ProcedureCarrier,
+  type ProcedureHasInputSchema,
+  type ProcedureIsRouteBound,
+} from "./next-procedure";
 import { getRpcPageTestRequest } from "./page-test-request-context";
-import type { ProcedureMiddleware, ProcedureMiddlewareResult, ProcedureResult } from "./procedure";
+import type { ProcedureResult } from "./procedure";
 import { attachProcedureDefinition } from "./procedure-definition";
-import { getProcedureSteps, isProcedureResult } from "./procedure-internals";
+import { getProcedureSteps } from "./procedure-internals";
 import type {
   MergeProcedureDefinition,
   ProcedureDefinition,
-  ProcedureInputContract,
+  ProcedureInputTarget,
   ProcedureRouteBinding,
   WithProcedureDefinition,
 } from "./procedure-types";
-import type { ProcedureInputTarget } from "./procedure-types";
+import { cookiesToObject, entriesToNullPrototypeObject } from "./request-values";
 import { createResponseHelpers } from "./route-context";
 import type { ValidationSchema } from "./route-types";
 import {
-  isStandardSchemaV1,
-  type StandardSchemaV1,
+  getStandardSchemaMessage,
+  parseOutputWithSchema,
   type StandardSchemaV1Issue,
 } from "./standard-schema";
 import type { Params, Query } from "./types";
@@ -155,44 +167,13 @@ export type ProcedurePageOnValidationError<TResult = unknown> = (
   context: ProcedurePageOnValidationErrorContext,
 ) => TResult | Promise<TResult>;
 
-export type NextPageProcedureCarrier = {
-  definition: ProcedureDefinition;
-  errorCatalog?: RpcErrorCatalog;
-  middlewares: readonly ProcedureMiddleware[];
-  handler?: (...args: never[]) => unknown;
-  middlewareTerminalResult: unknown;
-};
-
-type HandledNextPageProcedureCarrier = NextPageProcedureCarrier & {
-  handler: (...args: never[]) => unknown;
-};
-
-type InferProcedureDefinition<TProcedure extends NextPageProcedureCarrier> = TProcedure extends {
-  definition: infer TDefinition extends ProcedureDefinition;
-}
-  ? TDefinition
-  : ProcedureDefinition;
-
-type InferProcedureHandler<TProcedure extends NextPageProcedureCarrier> = TProcedure extends {
-  handler: infer THandler;
-}
-  ? THandler
-  : never;
+export type NextPageProcedureCarrier = ProcedureCarrier;
 
 type ProcedureHasHandler<TProcedure extends NextPageProcedureCarrier> = TProcedure extends {
   handler: (...args: never[]) => unknown;
 }
   ? true
   : false;
-
-type InferProcedureHandlerContext<TProcedure extends NextPageProcedureCarrier> =
-  InferProcedureHandler<TProcedure> extends (context: infer TContext) => unknown ? TContext : never;
-
-type InferProcedureHandlerResult<TProcedure extends NextPageProcedureCarrier> = TProcedure extends {
-  handler: (...args: never[]) => infer TResult;
-}
-  ? Awaited<TResult>
-  : never;
 
 type InferProcedureValidationSchema<TProcedure extends NextPageProcedureCarrier> =
   InferProcedureDefinition<TProcedure> extends ProcedureDefinition<
@@ -215,15 +196,6 @@ type InferProcedureData<TProcedure extends NextPageProcedureCarrier> =
     : InferProcedureHandlerResult<TProcedure> extends ProcedureResult<infer TBody>
       ? TBody
       : unknown;
-
-type ProcedureIsRouteBound<TProcedure extends NextPageProcedureCarrier> =
-  InferProcedureDefinition<TProcedure> extends {
-    route: infer TRoute;
-  }
-    ? Exclude<TRoute, undefined> extends never
-      ? false
-      : true
-    : false;
 
 type ExtractBoundRouteParams<TProcedure extends NextPageProcedureCarrier> =
   InferProcedureDefinition<TProcedure> extends {
@@ -253,13 +225,7 @@ type ProcedureHasBodyContract<
 > =
   InferProcedureDefinition<TProcedure> extends { input: { contracts: Record<TTarget, unknown> } }
     ? true
-    : InferProcedureDefinition<TProcedure> extends {
-          input: ProcedureInputContract<infer TValidationSchema>;
-        }
-      ? TTarget extends keyof TValidationSchema["input"]
-        ? true
-        : false
-      : false;
+    : ProcedureHasInputSchema<TProcedure, TTarget>;
 
 type ResponseLike = {
   readonly body: ReadableStream<Uint8Array> | null;
@@ -375,20 +341,6 @@ type NextPageArgs<
         ]
     : never;
 
-const getStandardSchemaMessage = (issues: readonly StandardSchemaV1Issue[]) => {
-  return issues[0]?.message ?? "Validation failed.";
-};
-
-const parseOutputWithSchema = async (schema: StandardSchemaV1, value: unknown) => {
-  const result = await schema["~standard"].validate(value);
-
-  if (result.issues) {
-    throw new Error("Procedure output validation failed.");
-  }
-
-  return result.value;
-};
-
 const normalizeSearchParams = (searchParams: PageSearchParams | undefined): Query => {
   const urlSearchParams = new URLSearchParams();
 
@@ -459,59 +411,42 @@ const createPageHelpers = () => ({
   notFound,
 });
 
-const entriesToNullPrototypeObject = <TValue>(
-  entries: Iterable<readonly [string, TValue]>,
-): Record<string, TValue> => {
-  const result: Record<string, TValue> = Object.create(null);
-
-  for (const [key, value] of entries) {
-    result[key] = value;
-  }
-
-  return result;
-};
-
 const readHeaders = async () => {
-  const request = getRpcPageTestRequest();
-  if (request) {
-    return entriesToNullPrototypeObject(request.headers.entries());
-  }
+  const headers = getRpcPageTestRequest()?.headers ?? (await getHeaders());
 
-  return entriesToNullPrototypeObject((await getHeaders()).entries());
+  return entriesToNullPrototypeObject(headers.entries());
 };
 
 const readCookies = async () => {
-  const request = getRpcPageTestRequest();
-  if (request) {
-    return entriesToNullPrototypeObject(
-      request.cookies.getAll().map((cookie) => [cookie.name, cookie.value] as const),
-    );
-  }
+  const cookies = getRpcPageTestRequest()?.cookies ?? (await getCookies());
 
-  const cookieStore = await getCookies();
-
-  return entriesToNullPrototypeObject(
-    cookieStore.getAll().map((cookie) => [cookie.name, cookie.value] as const),
-  );
+  return cookiesToObject(cookies.getAll());
 };
 
-const parseContract = async <TTarget extends ProcedurePageInputTarget>(
-  target: TTarget,
-  schema: StandardSchemaV1 | undefined,
-  rawValue: unknown,
-  context: {
-    onValidationError: ProcedurePageOnValidationError | undefined;
-    inputOptions: Partial<Record<ProcedurePageInputTarget, ProcedurePageInputOptions>>;
-    params: Params;
-    searchParams: Query;
-  },
+const validatePageInput = async (
+  target: ProcedurePageInputTarget,
+  input: ProcedureDefinition["input"],
+  params: Params,
+  searchParams: Query,
+  onValidationError: ProcedurePageOnValidationError | undefined,
 ) => {
-  if (!schema) {
-    return {
-      ok: true as const,
-      value: rawValue,
-    };
+  const schema = input?.contracts?.[target];
+  let rawValue: unknown;
+  switch (target) {
+    case "params":
+      rawValue = params;
+      break;
+    case "query":
+      rawValue = searchParams;
+      break;
+    case "headers":
+      if (schema) rawValue = await readHeaders();
+      break;
+    case "cookies":
+      if (schema) rawValue = await readCookies();
+      break;
   }
+  if (!schema) return { ok: true as const, value: rawValue };
 
   const result = await schema["~standard"].validate(rawValue);
 
@@ -522,14 +457,12 @@ const parseContract = async <TTarget extends ProcedurePageInputTarget>(
     };
   }
 
-  const handled = await (
-    context.inputOptions[target]?.onValidationError ?? context.onValidationError
-  )?.({
+  const handled = await (input?.pageOptions?.[target]?.onValidationError ?? onValidationError)?.({
     target,
     value: rawValue,
     issues: result.issues,
-    params: context.params,
-    searchParams: context.searchParams,
+    params,
+    searchParams,
   });
 
   if (handled !== undefined) {
@@ -540,55 +473,6 @@ const parseContract = async <TTarget extends ProcedurePageInputTarget>(
   }
 
   throw new Error(getStandardSchemaMessage(result.issues));
-};
-
-const validateProcedureInputs = async (
-  params: Params,
-  query: Query,
-  procedureDefinition: ProcedureDefinition,
-  onValidationError: ProcedurePageOnValidationError | undefined,
-) => {
-  const contracts = procedureDefinition.input?.contracts ?? {};
-
-  const headers = contracts.headers ? await readHeaders() : undefined;
-  const cookies = contracts.cookies ? await readCookies() : undefined;
-
-  const validationContext = {
-    onValidationError,
-    inputOptions: procedureDefinition.input?.pageOptions ?? {},
-    params,
-    searchParams: query,
-  };
-
-  const paramsResult = await parseContract("params", contracts.params, params, validationContext);
-  if (!paramsResult.ok) return paramsResult;
-
-  const queryResult = await parseContract("query", contracts.query, query, validationContext);
-  if (!queryResult.ok) return queryResult;
-
-  const headersResult = await parseContract(
-    "headers",
-    contracts.headers,
-    headers,
-    validationContext,
-  );
-  if (!headersResult.ok) return headersResult;
-
-  const cookiesResult = await parseContract(
-    "cookies",
-    contracts.cookies,
-    cookies,
-    validationContext,
-  );
-  if (!cookiesResult.ok) return cookiesResult;
-
-  return {
-    ok: true as const,
-    params: paramsResult.value,
-    query: queryResult.value,
-    headers: headersResult.value,
-    cookies: cookiesResult.value,
-  };
 };
 
 const assertPageTerminalResult = (result: Response | ProcedureResult | undefined) => {
@@ -639,15 +523,12 @@ export const createNextPage = <
     | undefined;
   const onError = options?.onError ?? defaultProcedurePageOnError;
   const onValidationError = options?.onValidationError;
-  const outputSchema = procedure.definition.output?.schema;
 
   if (procedure.definition.output !== undefined && typeof handler !== "function") {
     throw new Error("Page procedures with output schemas must call .handle() before .page().");
   }
 
-  if (procedure.definition.output !== undefined && !isStandardSchemaV1(outputSchema)) {
-    throw new Error("Procedure output contracts must implement Standard Schema V1 when declared.");
-  }
+  const outputSchema = getOutputSchema(procedure.definition.output);
 
   if (
     Object.values(procedure.definition.input?.options ?? {}).some(
@@ -660,9 +541,7 @@ export const createNextPage = <
   }
 
   const inputContracts = procedure.definition.input?.contracts ?? {};
-  if (Object.values(inputContracts).some((schema) => !isStandardSchemaV1(schema))) {
-    throw new Error("Procedure input contracts must implement Standard Schema V1.");
-  }
+  assertInputSchemas(inputContracts);
 
   const pageHandler = async (
     props: NextPageProps,
@@ -703,14 +582,12 @@ export const createNextPage = <
           if (terminal !== undefined && step.target !== "params" && step.target !== "query") {
             continue;
           }
-          const input = procedure.definition.input;
-          const inputResult = await validateProcedureInputs(
+          if (step.target === "json" || step.target === "formData") continue;
+          const inputResult = await validatePageInput(
+            step.target,
+            procedure.definition.input,
             params,
             searchParams,
-            {
-              ...procedure.definition,
-              input: { ...input, contracts: { [step.target]: input?.contracts?.[step.target] } },
-            },
             onValidationError,
           );
           if (!inputResult.ok) {
@@ -720,34 +597,15 @@ export const createNextPage = <
                   ? Awaited<ReturnType<TOnValidationError>>
                   : never);
           }
-          if (
-            step.target === "params" ||
-            step.target === "query" ||
-            step.target === "headers" ||
-            step.target === "cookies"
-          ) {
-            Object.assign(executionContext, { [step.target]: inputResult[step.target] });
-          }
+          executionContext[step.target] = inputResult.value;
         } else {
           if (terminal !== undefined) continue;
           const middleware = procedure.middlewares[step.middleware] as unknown as
-            | ((
-                context: typeof executionContext,
-              ) => ProcedureMiddlewareResult | Promise<ProcedureMiddlewareResult>)
+            | ExecutionMiddleware<typeof executionContext>
             | undefined;
-          const value = await middleware?.(executionContext);
-          if (value instanceof Response || isProcedureResult(value)) {
-            terminal = value;
-            // These results cannot be rendered and should fail before further validation.
-            if (value instanceof Response || value.redirect) break;
-            continue;
-          }
-          if (value && typeof value === "object" && "ctx" in value) {
-            executionContext.ctx = {
-              ...executionContext.ctx,
-              ...(value.ctx as Record<string, unknown>),
-            };
-          }
+          terminal = applyMiddlewareResult(executionContext, await middleware?.(executionContext));
+          // These results cannot be rendered and should fail before further validation.
+          if (terminal instanceof Response || terminal?.redirect) break;
         }
       }
       const result =
@@ -758,9 +616,7 @@ export const createNextPage = <
 
       const { data } = assertPageTerminalResult(result);
       const renderedData =
-        outputSchema !== undefined
-          ? await parseOutputWithSchema(outputSchema as StandardSchemaV1, data)
-          : data;
+        outputSchema !== undefined ? await parseOutputWithSchema(outputSchema, data) : data;
 
       return await render({
         ...(handler ? { data: renderedData as InferProcedureData<TProcedure> } : {}),

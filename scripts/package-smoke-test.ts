@@ -320,6 +320,52 @@ const runCliSmoke = async (cwd: string, cliPackageDir: string) => {
   }
 };
 
+// Resolve the published declarations from an isolated consumer, without workspace aliases.
+const checkConsumerTypes = async (cwd: string) => {
+  const entry = "consumer.ts";
+  fs.writeFileSync(
+    path.join(cwd, entry),
+    `import { createRpcClient } from "rpc4next/client";
+import { createRpcTestClient } from "rpc4next/client/test";
+import { procedure, type StandardSchemaV1 } from "rpc4next/server";
+import { routeContract } from "./app/api/hello/route-contract";
+import type { PathStructure } from "./src/generated/rpc";
+import { testRoutes } from "./src/generated/rpc-test-manifest";
+
+const client = createRpcClient<PathStructure>("");
+const testClient = createRpcTestClient<PathStructure>(testRoutes);
+client.api.hello.$get();
+testClient.api.hello.$get();
+// @ts-expect-error The generated route only exports GET.
+client.api.hello.$post();
+
+declare const schema: StandardSchemaV1<{ id: string }, { id: number }>;
+procedure.forRoute(routeContract).query(schema).handle(({ query }) => {
+  // @ts-expect-error The handler receives the transformed value.
+  query.id.toUpperCase();
+  return { body: query.id.toFixed() };
+});
+`,
+  );
+  await run(
+    nodeCommand,
+    [
+      "--no-global-search-paths",
+      path.join(cwd, "node_modules/typescript/bin/tsc"),
+      "--ignoreConfig",
+      "--noEmit",
+      "--strict",
+      "--skipLibCheck",
+      "--module",
+      "preserve",
+      "--target",
+      "es2022",
+      entry,
+    ],
+    cwd,
+  );
+};
+
 const main = async () => {
   // Spaces exercise argument handling on Windows as well as POSIX systems.
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rpc4next package smoke-"));
@@ -399,6 +445,7 @@ const main = async () => {
     await installFixture(fixtureDir, packedPackages, packDir);
     await runBundlerSmoke(fixtureDir);
     await runCliSmoke(fixtureDir, path.join(fixtureDir, "node_modules/rpc4next-cli"));
+    await checkConsumerTypes(fixtureDir);
 
     // Regression for #724: remove the declaration, not the installed files.
     // A fresh npm install must succeed, then Node must reject the undeclared import.
@@ -440,7 +487,7 @@ const main = async () => {
     if (!rejected) throw new Error("CLI unexpectedly worked without its oxc-parser dependency");
 
     console.log(
-      "[package-smoke-test] bundling, CLI generation and missing-dependency control passed",
+      "[package-smoke-test] bundling, CLI generation, consumer types and missing-dependency control passed",
     );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });

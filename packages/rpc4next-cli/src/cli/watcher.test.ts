@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cleanupTempDir, makeTempDir, writeTree } from "../test-helpers/tmp-dir.js";
+import { ROUTE_CONTRACT_GENERATED_MARKER } from "./core/generate-path-structure.js";
 import { setupWatcher, type WatcherDisposer } from "./watcher.js";
 
 const metadata = vi.hoisted(() => ({
@@ -52,6 +53,14 @@ describe("metadata watch lifecycle", () => {
     await vi.advanceTimersByTimeAsync(900);
     expect(generate).not.toHaveBeenCalled();
     metadata.metadataRevision.mockReturnValue({ key: "complete-1", completedAt: 2n ** 100n });
+    await vi.advanceTimersByTimeAsync(900);
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+  it("ignores generated contracts and non-source changes after publishing", async () => {
+    await vi.advanceTimersByTimeAsync(900);
+    writeTree(directory, { app: { "route-contract.ts": ROUTE_CONTRACT_GENERATED_MARKER } });
+    watcher.emit("all", "change", path.join(directory, "app", "route-contract.ts"));
+    watcher.emit("all", "change", path.join(directory, "app", "notes.md"));
     await vi.advanceTimersByTimeAsync(900);
     expect(generate).toHaveBeenCalledTimes(1);
   });

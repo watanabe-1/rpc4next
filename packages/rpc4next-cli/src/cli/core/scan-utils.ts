@@ -27,57 +27,22 @@ type QueryScanDefinition = ScanDefinition<(typeof QUERY_TYPES)[number] | "Page">
 type PageScanDefinition = ScanDefinition<"Page">;
 
 const buildDefinition = <T extends ImportAliasName>(
-  outputFile: string,
-  inputFile: string,
+  relativeImportPath: string,
   exportName: T,
   typeCallBack: (type: T, importAlias: string) => string,
 ) => {
-  const relativeImportPath = createRelativeImportPath(outputFile, inputFile);
   const importAlias = createImportAlias(relativeImportPath, exportName);
 
   return {
     importName: importAlias,
     importPath: relativeImportPath,
-    importStatement: createImport(exportName, relativeImportPath, importAlias),
+    importStatement:
+      exportName === "Page"
+        ? createDefaultImport(relativeImportPath, importAlias)
+        : createImport(exportName, relativeImportPath, importAlias),
     type: typeCallBack(exportName, importAlias),
     exportName,
   };
-};
-
-const findQueryExport = (statements: Statement[]) => {
-  const localTypes = new Set<string>();
-  const exports = new Set<string>();
-
-  for (const statement of statements) {
-    const declaration =
-      statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
-    if (
-      declaration?.type === "TSTypeAliasDeclaration" ||
-      declaration?.type === "TSInterfaceDeclaration"
-    ) {
-      localTypes.add(declaration.id.name);
-      if (statement.type === "ExportNamedDeclaration") exports.add(declaration.id.name);
-    } else if (statement.type === "ImportDeclaration") {
-      for (const specifier of statement.specifiers) localTypes.add(specifier.local.name);
-    }
-  }
-
-  for (const statement of statements) {
-    if (statement.type !== "ExportNamedDeclaration") continue;
-    for (const specifier of statement.specifiers) {
-      if (specifier.type !== "ExportSpecifier") continue;
-      const localName =
-        specifier.local.type === "Identifier" ? specifier.local.name : specifier.local.value;
-      if (!statement.source && !localTypes.has(localName)) continue;
-      exports.add(
-        specifier.exported.type === "Identifier"
-          ? specifier.exported.name
-          : specifier.exported.value,
-      );
-    }
-  }
-
-  return QUERY_TYPES.find((type) => exports.has(type));
 };
 
 const isPageFile = (inputFile: string) => /[/\\]page\.tsx$/.test(inputFile);
@@ -123,63 +88,114 @@ const collectDeclarationNames = (declaration: Statement, names: Set<string>) => 
   }
 };
 
-const findRouteExports = (statements: Statement[]) => {
-  const localValues = new Set<string>();
-  const exports = new Set<string>();
+// Export lists may precede their declarations. Resolve both namespaces first.
+const collectLocalBindings = (statements: Statement[]) => {
+  const types = new Set<string>();
+  const values = new Set<string>();
 
-  // Resolve local value bindings before export lists, which may precede declarations.
   for (const statement of statements) {
-    if (
-      statement.type === "ExportNamedDeclaration" ||
-      statement.type === "ExportDefaultDeclaration"
-    ) {
-      const declaration = statement.declaration;
-      if (
-        declaration &&
-        (declaration.type === "VariableDeclaration" ||
-          declaration.type === "FunctionDeclaration" ||
-          declaration.type === "ClassDeclaration" ||
-          declaration.type === "TSEnumDeclaration")
-      ) {
-        collectDeclarationNames(declaration, localValues);
-      }
-    } else if (statement.type === "ImportDeclaration") {
-      if (statement.importKind === "type") continue;
+    if (statement.type === "ImportDeclaration") {
       for (const specifier of statement.specifiers) {
-        if (specifier.type !== "ImportSpecifier" || specifier.importKind !== "type") {
-          localValues.add(specifier.local.name);
+        types.add(specifier.local.name);
+        if (
+          statement.importKind !== "type" &&
+          (specifier.type !== "ImportSpecifier" || specifier.importKind !== "type")
+        ) {
+          values.add(specifier.local.name);
         }
       }
+      continue;
+    }
+
+    if (statement.type === "ExportDefaultDeclaration") {
+      const declaration = statement.declaration;
+      if (declaration.type === "FunctionDeclaration" || declaration.type === "ClassDeclaration") {
+        collectDeclarationNames(declaration, values);
+      }
+      continue;
+    }
+
+    const declaration =
+      statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
+    if (!declaration) continue;
+    if (
+      declaration.type === "TSTypeAliasDeclaration" ||
+      declaration.type === "TSInterfaceDeclaration"
+    ) {
+      types.add(declaration.id.name);
     } else {
-      collectDeclarationNames(statement, localValues);
+      collectDeclarationNames(declaration, values);
     }
   }
 
-  for (const statement of statements) {
-    if (statement.type !== "ExportNamedDeclaration" || statement.exportKind === "type") continue;
-    if (statement.declaration) collectDeclarationNames(statement.declaration, exports);
-    for (const specifier of statement.specifiers) {
-      if (specifier.type !== "ExportSpecifier" || specifier.exportKind === "type") continue;
-      const localName =
-        specifier.local.type === "Identifier" ? specifier.local.name : specifier.local.value;
-      if (!statement.source && !localValues.has(localName)) continue;
-      exports.add(
-        specifier.exported.type === "Identifier"
-          ? specifier.exported.name
-          : specifier.exported.value,
-      );
-    }
-  }
-
-  return exports;
+  return { types, values };
 };
 
-const hasRouteExport = (exports: ReadonlySet<string>, httpMethod: HttpMethod) =>
-  exports.has(httpMethod);
+const findEndpointExports = (statements: Statement[]) => {
+  const locals = collectLocalBindings(statements);
+  const types = new Set<string>();
+  const values = new Set<string>();
+  const wildcardExports: string[] = [];
+  let contextParams = false;
+
+  for (const statement of statements) {
+    if (
+      statement.type === "ExportAllDeclaration" &&
+      statement.exportKind !== "type" &&
+      !statement.exported
+    ) {
+      wildcardExports.push(statement.source.value);
+    }
+    if (statement.type !== "ExportNamedDeclaration") continue;
+    const { declaration } = statement;
+    if (
+      declaration?.type === "TSTypeAliasDeclaration" ||
+      declaration?.type === "TSInterfaceDeclaration"
+    ) {
+      types.add(declaration.id.name);
+      // Context params must be declared directly in the source module.
+      if (declaration.id.name === "RpcContextParams") contextParams = true;
+    } else if (declaration && statement.exportKind !== "type") {
+      collectDeclarationNames(declaration, values);
+    }
+
+    for (const specifier of statement.specifiers) {
+      if (specifier.type !== "ExportSpecifier") continue;
+      const local =
+        specifier.local.type === "Identifier" ? specifier.local.name : specifier.local.value;
+      const exported =
+        specifier.exported.type === "Identifier"
+          ? specifier.exported.name
+          : specifier.exported.value;
+      if (statement.source || locals.types.has(local)) types.add(exported);
+      if (
+        statement.exportKind !== "type" &&
+        specifier.exportKind !== "type" &&
+        (statement.source || locals.values.has(local))
+      ) {
+        values.add(exported);
+      }
+    }
+  }
+
+  return {
+    queryExport: QUERY_TYPES.find((type) => types.has(type)),
+    routeExports: values,
+    contextParams,
+    wildcardExports,
+  };
+};
 
 export const scanEndpointFile = (
   outputFile: string,
   inputFile: string,
+  kind?: "page" | "handler",
+) => scanEndpointSource(outputFile, inputFile, fs.readFileSync(inputFile, "utf8"), kind);
+
+export const scanEndpointSource = (
+  outputFile: string,
+  inputFile: string,
+  fileContents: string,
   kind?: "page" | "handler",
 ): {
   page?: PageScanDefinition;
@@ -188,50 +204,34 @@ export const scanEndpointFile = (
   wildcardExports: string[];
   contextParams?: true;
 } => {
-  const fileContents = fs.readFileSync(inputFile, "utf8");
-
   const result = parseSync(inputFile, fileContents, { sourceType: "module" });
   if (result.errors.length) {
     throw new SyntaxError(
       `Failed to parse ${inputFile}: ${result.errors.map((error) => error.message).join("; ")}`,
     );
   }
-  const queryExport = findQueryExport(result.program.body);
-  const pageFile = kind ? kind === "page" : isPageFile(inputFile);
-  const contextParams = result.program.body.some(
-    (statement) =>
-      statement.type === "ExportNamedDeclaration" &&
-      (statement.declaration?.type === "TSTypeAliasDeclaration" ||
-        statement.declaration?.type === "TSInterfaceDeclaration") &&
-      statement.declaration.id.name === "RpcContextParams",
+  const { queryExport, routeExports, contextParams, wildcardExports } = findEndpointExports(
+    result.program.body,
   );
+  const pageFile = kind ? kind === "page" : isPageFile(inputFile);
+  const importPath = createRelativeImportPath(outputFile, inputFile);
   const page = pageFile
-    ? (() => {
-        const relativeImportPath = createRelativeImportPath(outputFile, inputFile);
-        const importAlias = createImportAlias(relativeImportPath, "Page");
-
-        return {
-          importName: importAlias,
-          importPath: relativeImportPath,
-          importStatement: createDefaultImport(relativeImportPath, importAlias),
-          type: `${TYPE_PAGE_ROUTE_MARKER}<typeof ${importAlias}>`,
-          exportName: "Page" as const,
-        };
-      })()
+    ? buildDefinition(
+        importPath,
+        "Page",
+        (_, alias) => `${TYPE_PAGE_ROUTE_MARKER}<typeof ${alias}>`,
+      )
     : undefined;
   const query = queryExport
-    ? buildDefinition(outputFile, inputFile, queryExport, (_, importAlias) =>
-        createRecodeType(TYPE_KEY_QUERY, importAlias),
+    ? buildDefinition(importPath, queryExport, (_, alias) =>
+        createRecodeType(TYPE_KEY_QUERY, alias),
       )
     : page;
-
-  const routeExports = findRouteExports(result.program.body);
-  const routes = HTTP_METHODS_EXCLUDE_OPTIONS.filter((method) =>
-    hasRouteExport(routeExports, method),
-  ).map((method) =>
-    buildDefinition(outputFile, inputFile, method, (type, importAlias) =>
-      createObjectType([{ name: `$${type.toLowerCase()}`, type: `typeof ${importAlias}` }]),
-    ),
+  const routes = HTTP_METHODS_EXCLUDE_OPTIONS.filter((method) => routeExports.has(method)).map(
+    (method) =>
+      buildDefinition(importPath, method, (type, alias) =>
+        createObjectType([{ name: `$${type.toLowerCase()}`, type: `typeof ${alias}` }]),
+      ),
   );
 
   return {
@@ -239,14 +239,6 @@ export const scanEndpointFile = (
     ...(page ? { page } : {}),
     ...(query ? { query } : {}),
     routes,
-    wildcardExports: pageFile
-      ? []
-      : result.program.body.flatMap((statement) =>
-          statement.type === "ExportAllDeclaration" &&
-          statement.exportKind !== "type" &&
-          !statement.exported
-            ? [statement.source.value]
-            : [],
-        ),
+    wildcardExports: pageFile ? [] : wildcardExports,
   };
 };

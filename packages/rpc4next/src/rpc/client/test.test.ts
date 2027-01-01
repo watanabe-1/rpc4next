@@ -152,6 +152,38 @@ describe.each(["route", "page"] as const)("%s test client static encoding", (cli
     expect(await call(client.a.b)).toEqual({ pathname: "/a/b", params: {} });
   });
 
+  it("falls back to a shorter prefix when the deeper pattern does not match", async () => {
+    const client = createClient(["/a/b/[id]/edit", "/a/[...parts]", "/[...rest]"]);
+    expect(await call(client.a.b)).toEqual({
+      pathname: "/a/[...parts]",
+      params: { parts: ["b"] },
+    });
+    expect(await call(client.elsewhere)).toEqual({
+      pathname: "/[...rest]",
+      params: { rest: ["elsewhere"] },
+    });
+  });
+
+  it("keeps optional catch-all priority at a matching static prefix", async () => {
+    const client = createClient(["/a", "/a/[[...parts]]", "/[slug]"]);
+    expect(await call(client.a)).toEqual({
+      pathname: "/a/[[...parts]]",
+      params: clientKind === "page" ? { parts: undefined } : {},
+    });
+  });
+
+  it("normalizes static suffixes and keeps matching dynamic fallbacks", async () => {
+    const client = createClient(["/[group]/other", "/[group]/%62", "/[...parts]"]);
+    expect(await call(client.a.b)).toEqual({
+      pathname: "/[group]/%62",
+      params: { group: "a" },
+    });
+    expect(await call(client.axb)).toEqual({
+      pathname: "/[...parts]",
+      params: { parts: ["axb"] },
+    });
+  });
+
   it.each(["日本語", "a b", "a/b", "%2F", "%E3%81%ZZ"])(
     "decodes dynamic values once under a static Japanese segment: %s",
     async (id) => {
@@ -192,7 +224,60 @@ describe.each(["route", "page"] as const)("%s test client static encoding", (cli
   });
 });
 
+describe("createRpcTestClient route priority", () => {
+  it("keeps the first equal match and returns 405 without falling back to another handler", async () => {
+    type Paths = RpcGeneratedPathStructure<{
+      photo: { _id: RpcEndpoint & { $get: () => Response } };
+    }>;
+    const client = createRpcTestClient<Paths>([
+      {
+        pathname: "/photo/[slug]",
+        methods: ["POST"],
+        load: async () => ({ POST: () => new Response() }),
+      },
+      {
+        pathname: "/photo/[id]",
+        methods: ["GET"],
+        load: async () => ({ GET: () => new Response() }),
+      },
+      {
+        pathname: "/[...rest]",
+        methods: ["GET"],
+        load: async () => ({ GET: () => new Response() }),
+      },
+    ]);
+
+    const response = await client.photo._id("42").$get();
+    expect(response.status).toBe(405);
+    expect(response.headers.get("Allow")).toBe("POST");
+  });
+});
+
 describe("createRpcTestPageClient", () => {
+  it("reports equal priorities after normalizing a shared static prefix", async () => {
+    const client = createRpcTestPageClient<TestPathStructure>([
+      { pathname: "/%70hoto/[slug]", load: loadTestPage(() => "slug") },
+      { pathname: "/photo/[id]", load: loadTestPage(() => "id") },
+    ]);
+
+    await expect(client.photo._id("42").$render()).rejects.toThrow(
+      'Multiple rpc4next test pages matched "/photo/42"',
+    );
+  });
+
+  it("checks ambiguity only among the highest priority matching pages", async () => {
+    const client = createRpcTestPageClient<TestPathStructure>([
+      { pathname: "/[slug]", load: loadTestPage(() => "slug") },
+      { pathname: "/feed", load: loadTestPage(() => "feed") },
+      { pathname: "/[id]", load: loadTestPage(() => "id") },
+    ]);
+
+    await expect(client.feed.$render()).resolves.toBe("feed");
+    await expect(client.missing.$render()).rejects.toThrow(
+      'Multiple rpc4next test pages matched "/missing"',
+    );
+  });
+
   it("keeps static segments distinct from identical dynamic keys in file tests", async () => {
     const client = createRpcTestPageFileClient([
       {

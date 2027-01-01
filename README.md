@@ -36,7 +36,7 @@ Routing notes:
 
 - Route group folders do not appear in generated public paths
 - Parallel route slot names are excluded, but their descendant pages are flattened onto public URL paths
-- Intercepting route branches are excluded from `PathStructure` because rpc4next models public URL paths
+- If multiple page files map to one public URL, select the source for `PathStructure` with [`pageSources`](#migrating-to-nextjs-route-metadata)
 
 This is a good fit if you want typed client calls and typed URLs from an existing App Router codebase without moving to a custom RPC server framework. If you already want to keep writing normal `route.ts` and `page.tsx` files, `rpc4next` is designed for that.
 
@@ -76,28 +76,27 @@ If you prefer to inspect a complete app before wiring this into your own project
 
 ### 1. Initialize rpc4next
 
-Create the default config, generated client type file, browser client, and
-shared route/page procedure presets:
+After [installation](#installation), run these commands from the Next.js
+project root. `next typegen` produces the route metadata that `rpc4next init`
+reads. Initialization then creates the config, client types, browser client,
+and shared route and page procedure presets.
 
 ```bash
-npm install rpc4next
-npm install -D rpc4next-cli
+npx next typegen
 npx rpc4next init
-npx rpc4next
 ```
 
 If you use Bun:
 
 ```bash
-bun add rpc4next
-bun add -d rpc4next-cli
+bunx next typegen
 bunx rpc4next init
-bunx rpc4next
 ```
 
 The CLI can also be invoked explicitly with Bun after installing it locally:
 
 ```bash
+bunx next typegen
 bun ./node_modules/rpc4next-cli/dist/index.js init
 bun ./node_modules/rpc4next-cli/dist/index.js --check
 ```
@@ -109,9 +108,8 @@ version on Windows. The built CLI has been verified locally on Windows with Bun
 1.1.0, 1.2.0, 1.3.9, and 1.4.4. Linux CI results are pending. These CLI checks do not establish support for running the
 Next.js server on Bun.
 
-Both packages support stable Next.js **16.3.0 and later within Next.js 16**. Before initialization, run
-`next typegen` in the Next.js project. Standalone generation and CI must use
-`next typegen && rpc4next && tsc --noEmit`. A full production build is unnecessary.
+Both packages support stable Next.js **16.3.0 and later within Next.js 16**.
+A full production build is unnecessary.
 Next.js 15, 16.0, 16.1, and 16.2 are no longer supported. CI tests the minimum
 supported version and the version pinned in the root `package.json`.
 
@@ -119,6 +117,7 @@ supported version and the version pinned in the root `package.json`.
 
 - `rpc4next.config.json`
 - `src/generated/rpc.ts`
+- `src/generated/rpc-test-manifest.ts` for in-process tests
 - `src/lib/rpc-client.ts`
 - `app/_rpc/errors.ts`
 - `app/_rpc/route-procedure.ts`
@@ -297,31 +296,23 @@ render directly from the validated inputs.
 
 ### 3. Generate `PathStructure`
 
-After adding or changing routes, regenerate the client types:
+After adding or changing routes, refresh Next.js metadata, regenerate the
+client types and route contracts, then type-check the app. This order also
+works when a new route imports a `route-contract.ts` that doesn't exist yet.
 
 ```bash
-npx rpc4next
+npx next typegen && npx rpc4next && npx tsc --noEmit
 ```
 
 If you use Bun:
 
 ```bash
-bunx rpc4next
+bunx next typegen && bunx rpc4next && bunx tsc --noEmit
 ```
 
-You can also generate manually by passing the source and output paths:
-
-```bash
-npx rpc4next app src/generated/rpc.ts
-```
-
-If you use Bun:
-
-```bash
-bunx rpc4next app src/generated/rpc.ts
-```
-
-You can also configure the CLI with `rpc4next.config.json`:
+By default, `rpc4next` reads the source and output paths from
+`rpc4next.config.json`. For example, a project with a root `app` directory
+can use the following configuration.
 
 ```json
 {
@@ -332,19 +323,7 @@ You can also configure the CLI with `rpc4next.config.json`:
 }
 ```
 
-When positional arguments are omitted, `rpc4next` reads the config file:
-
-```bash
-npx rpc4next
-```
-
-Or with Bun:
-
-```bash
-bunx rpc4next
-```
-
-Positional arguments:
+To override those paths for a single run, pass `rpc4next <baseDir> <outputPath>`.
 
 - `<baseDir>`: the App Router root to scan, such as `app`
 - `<outputPath>`: the file to generate, such as `src/generated/rpc.ts`
@@ -353,29 +332,29 @@ Useful options:
 
 - `-w`, `--watch`: regenerate on file changes
 - `-c`, `--check`: verify generated files are current without writing changes
-- `-p`, `--params-file [filename]`: generate sibling route contract files such as `app/users/[userId]/route-contract.ts`
+- `-p`, `--params-file <filename>` requires a filename without a path. For example, `--params-file route-contract.ts` generates sibling files such as `app/users/[userId]/route-contract.ts`.
 
-Examples:
+For ongoing development, run `npx rpc4next --watch` alongside `next dev`.
+For standalone commands, refresh the metadata first.
 
 ```bash
-npx rpc4next --watch
-npx rpc4next app src/generated/rpc.ts --check
-npx rpc4next app src/generated/rpc.ts --params-file route-contract.ts
+npx next typegen && npx rpc4next app src/generated/rpc.ts --check
+npx next typegen && npx rpc4next app src/generated/rpc.ts --params-file route-contract.ts
 ```
 
 The generated `PathStructure` includes the rpc4next client schema version used by
 the CLI. If `rpc4next` and `rpc4next-cli` drift out of sync, TypeScript reports
 the mismatch at `createRpcClient<PathStructure>(...)` so stale generated files do
 not silently keep compiling.
-Use `--check` in CI to fail when `src/generated/rpc.ts` or generated route
-contract files are stale.
+If you commit generated files, use `--check` in CI before regenerating anything.
+It fails when client types, route contracts, or the test manifest are stale.
 
 Generated schema version 2 escapes `_` as `%5F` and `%` as `%25` in parameter
 names inside client keys. For example, `[__id]` uses `client["_%5F%5Fid"]("value")`;
 `$url()` preserves the original `__id` name. Dynamic, catch-all,
 and optional catch-all markers remain `_`, `___`, and `_____`. Names without
 underscores or percent signs are unchanged. Upgrade
-`rpc4next` and `rpc4next-cli` together, regenerate with `bunx rpc4next`, and
+`rpc4next` and `rpc4next-cli` together, regenerate with `bunx next typegen && bunx rpc4next`, and
 update calls using escaped keys. Version 1 output must be regenerated because
 its keys cannot distinguish names such as `[__id]` and `[...id]`.
 
@@ -442,6 +421,9 @@ Input files must have valid TypeScript or TSX syntax; syntax errors stop generat
 and report the input filename.
 
 ### 4. Create a Client
+
+Use `createRpcClient` for HTTP requests and typed URLs. To exercise handlers
+or pages directly in a server-side test, jump to [in-process tests](#in-process-tests).
 
 ```ts
 // src/lib/rpc-client.ts
@@ -516,11 +498,14 @@ Next.js needs separate deployment-specific navigation handling. See the Next.js
 and [`rewrites`](https://nextjs.org/docs/app/api-reference/config/next-config-js/rewrites)
 documentation.
 
-For route-handler tests, use `createRpcTestClient` to call your exported
-`GET`/`POST` functions directly. This keeps the generated typed client in the
-test path without starting Next.js, MSW, or another mock HTTP server:
+#### In-process tests
+
+Use `createRpcTestClient(testRoutes)` to call the exported handler directly.
+The call below exercises the [user route](#2-define-a-route) with the same
+path and query arguments as the HTTP client.
 
 ```ts
+import assert from "node:assert/strict";
 import { createRpcTestClient } from "rpc4next/client/test";
 
 import type { PathStructure } from "../generated/rpc";
@@ -528,27 +513,16 @@ import { testRoutes } from "../generated/rpc-test-manifest";
 
 const rpc = createRpcTestClient<PathStructure>(testRoutes);
 
-const response = await rpc.api.users._userId("123").$get();
+const response = await rpc.api.users._userId("123").$get({
+  url: { query: { includePosts: "true" } },
+});
+assert.equal(response.status, 200);
+assert.deepEqual(await response.json(), { ok: true, userId: "123", includePosts: true });
 ```
 
-The generated test manifest is built from the same App Router scanner that
-produces `PathStructure`, so tests do not hand-pair arbitrary handlers or pages
-with arbitrary pathnames.
-
-`createRpcTestClient` does not run the Next.js router, middleware, rewrites, or
-runtime. It infers route params from the matched test route pathname by default,
-so dynamic segments such as `[userId]` receive the value from the typed client
-URL. Those params are test-only values inferred by rpc4next, not values produced
-by the real Next.js runtime, so they can differ from what Next.js would provide
-in an application.
-
-The RPC client still builds the URL, request method, query string, headers,
-cookies, and body; the test client dispatches that request to the matching
-handler in-process.
-
-Use these tests to check the behavior of the invoked handler, and test the
-public request path separately. A passing test client call does not guarantee
-that the same request reaches that handler in a deployed application.
+The client builds the request, matches its URL against the generated
+`testRoutes` manifest, and infers `userId` from the pathname. Next.js routing,
+middleware, and rewrites run only when you send a request through Next.js.
 
 | Concern                          | In-process typed tests                                                                                                      | Real server, browser, or deployment tests                                                                                        |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -557,9 +531,7 @@ that the same request reaches that handler in a deployed application.
 | Cookies                          | Check how the handler validates and responds to explicitly supplied cookies.                                                | In a browser, check cookie storage and sending, including `HttpOnly`, `Secure`, `SameSite`, credentials, and CORS as applicable. |
 | Deployment                       | Check handler behavior under the test configuration.                                                                        | Smoke-test the deployed public URL, environment variables, prefixes, reverse proxy, and hosting configuration.                   |
 
-Cover handler success and error cases with typed tests, then exercise critical
-routes through a running Next.js server. Use a real browser for browser cookie
-behavior, and verify deployment-specific routing against the deployed environment.
+#### Rendering pages in tests
 
 For page procedure tests, use `createRpcTestPageClient` with the generated
 `PathStructure` and `testPages` manifest:
@@ -604,9 +576,9 @@ Pass dynamic segments as `params` and query values as `query` to `$render()`.
 The helper renders only that page; it does not render layouts or combine slots.
 Use a Next.js integration test to verify the composed page.
 
-The URL path structure combines query contracts for pages sharing a pathname.
-The generated URL therefore requires values satisfying all of those contracts;
-this can be stricter than a particular parallel-route navigation state.
+For a shared pathname, [`pageSources`](#migrating-to-nextjs-route-metadata)
+selects the query contract for `$url()`. It does not resolve ambiguity for
+`$render()`. Use the file client above to test each page with its own inputs.
 
 ### 5. Call Routes
 
@@ -838,15 +810,8 @@ base URL exactly once, as described below; generated route paths do not add it.
 
 ### `rpc4next init` Layout
 
-The `rpc4next init` default layout keeps generated files and shared procedure
-foundations separate:
-
-- `app/_rpc/errors.ts`
-- `app/_rpc/route-procedure.ts`
-- `app/_rpc/page-procedure.ts`
-- `src/lib/rpc-client.ts`
-- `src/generated/rpc.ts`
-- `rpc4next.config.json`
+The [default layout](#1-initialize-rpc4next) keeps generated files in
+`src/generated` and shared procedure presets in `app/_rpc` or `src/app/_rpc`.
 
 When a project wants an authorization preset for route handlers, add
 `app/_rpc/guarded-route-procedure.ts`. The `app/_rpc` directory is an App Router
@@ -1601,7 +1566,7 @@ Your generated `src/generated/rpc.ts` exports a `PathStructure` type that includ
 ## Typical Workflow
 
 1. Add or update files under `app/**`
-2. Run `rpc4next` to regenerate `PathStructure`
+2. Run `next typegen && rpc4next && tsc --noEmit` to regenerate and verify `PathStructure`
 3. Import `PathStructure` into your client
 4. Call routes with `createRpcClient<PathStructure>(...)`
 5. Prefer `procedure` with method terminals for typed routes and `.page()` for typed page render data; keep plain Next.js handlers when you intentionally want broader response typing
