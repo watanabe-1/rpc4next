@@ -314,7 +314,7 @@ export const createRpcTestClient = (<T extends RpcGeneratedPathStructure>(
     }
 
     const match = lookup(url.pathname);
-    if (!match) return new Response("Not Found", { status: 404 });
+    if (!match) return new Response(method === "HEAD" ? null : "Not Found", { status: 404 });
 
     const { route, params } = match;
     const routeModule = await route.load();
@@ -322,7 +322,7 @@ export const createRpcTestClient = (<T extends RpcGeneratedPathStructure>(
     if (!handler) {
       const allowedMethods = route.methods.filter((allowedMethod) => routeModule[allowedMethod]);
 
-      return new Response("Method Not Allowed", {
+      return new Response(method === "HEAD" ? null : "Method Not Allowed", {
         status: 405,
         headers: allowedMethods.length ? { Allow: allowedMethods.join(", ") } : undefined,
       });
@@ -330,9 +330,15 @@ export const createRpcTestClient = (<T extends RpcGeneratedPathStructure>(
 
     const request = createNextRequest(input instanceof Request ? input : url, init);
 
-    return handler(request, {
+    const response = await handler(request, {
       params: resolveRouteParams(route, params, request, url),
     });
+    if (method !== "HEAD" || !response.body) return response;
+
+    // Next.js discards the stream without waiting for the producer to finish.
+    void response.body.cancel().catch(() => undefined);
+
+    return new Response(null, response);
   };
 
   return createRpcClient<T>(baseUrl, {

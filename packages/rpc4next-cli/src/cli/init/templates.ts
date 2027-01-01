@@ -75,8 +75,7 @@ export const createInitTemplateFiles = (config: InitConfig = DEFAULT_INIT_CONFIG
     },
     {
       path: "src/lib/rpc-client.ts",
-      content: RPC_CLIENT.replace(
-        '"../generated/rpc"',
+      content: RPC_CLIENT.replace('"../generated/rpc"', () =>
         JSON.stringify(createRelativeImportPath("src/lib/rpc-client.ts", config.outputPath)),
       ),
     },

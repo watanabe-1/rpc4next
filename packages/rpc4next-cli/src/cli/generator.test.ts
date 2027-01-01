@@ -15,6 +15,14 @@ const readNextRouteTable = vi.hoisted(() =>
 );
 vi.mock("./core/next-route-table.js", () => ({ readNextRouteTable }));
 
+// Only the relative fixture files are virtual. Resolve absolute parent directories on disk.
+const mockGeneratedFiles = (exists: (file: string) => boolean = () => true) => {
+  const existsSync = fs.existsSync;
+  vi.spyOn(fs, "existsSync").mockImplementation((file) =>
+    typeof file === "string" && !path.isAbsolute(file) ? exists(file) : existsSync(file),
+  );
+};
+
 describe("generate", () => {
   const logger = {
     warn: vi.fn<(...args: unknown[]) => void>(),
@@ -137,7 +145,7 @@ describe("generate", () => {
       paramsTypes: [],
     });
 
-    vi.spyOn(fs, "existsSync").mockReturnValue(true);
+    mockGeneratedFiles();
     vi.spyOn(fs, "readFileSync").mockImplementation((filePath) => {
       if (filePath === testManifestOutputPath) {
         return generatePathStructure.generateTestManifest(testManifestOutputPath, []);
@@ -177,7 +185,7 @@ describe("generate", () => {
       paramsTypes: [],
     });
 
-    vi.spyOn(fs, "existsSync").mockReturnValue(true);
+    mockGeneratedFiles();
     vi.spyOn(fs, "readFileSync").mockReturnValue(
       `${ROUTE_CONTRACT_GENERATED_MARKER}\nstale-content`,
     );
@@ -260,7 +268,7 @@ describe("generate", () => {
       ],
     });
 
-    vi.spyOn(fs, "existsSync").mockImplementation((filePath) => {
+    mockGeneratedFiles((filePath) => {
       return filePath !== outputPath && filePath !== path.join("dir1", paramsFileName);
     });
     vi.spyOn(fs, "readFileSync").mockImplementation((filePath) => {
@@ -332,7 +340,7 @@ describe("generate", () => {
       ],
     });
 
-    vi.spyOn(fs, "existsSync").mockReturnValue(true);
+    mockGeneratedFiles();
     vi.spyOn(fs, "readFileSync").mockImplementation((filePath) => {
       if (filePath === outputPath) {
         return `${ROUTE_CONTRACT_GENERATED_MARKER}\nstale-content`;
@@ -738,7 +746,7 @@ describe("checkGenerated", () => {
         { paramsType: `${ROUTE_CONTRACT_GENERATED_MARKER}\nparams-type`, dirPath: "dir1" },
       ],
     });
-    vi.spyOn(fs, "existsSync").mockReturnValue(true);
+    mockGeneratedFiles();
     vi.spyOn(fs, "readFileSync").mockImplementation((filePath) => {
       if (filePath === outputPath) {
         return `${ROUTE_CONTRACT_GENERATED_MARKER}\ngenerated-type-content`;
@@ -779,7 +787,7 @@ describe("checkGenerated", () => {
       pathStructure: `${ROUTE_CONTRACT_GENERATED_MARKER}\ngenerated-type-content`,
       paramsTypes: [],
     });
-    vi.spyOn(fs, "existsSync").mockReturnValue(true);
+    mockGeneratedFiles();
     vi.spyOn(fs, "readFileSync").mockImplementation((filePath) => {
       if (filePath === outputPath) {
         return `${ROUTE_CONTRACT_GENERATED_MARKER}\nstale-content`;
@@ -810,7 +818,7 @@ describe("checkGenerated", () => {
       paramsTypes: [],
       routeManifests: [],
     });
-    vi.spyOn(fs, "existsSync").mockReturnValue(true);
+    mockGeneratedFiles();
     vi.spyOn(fs, "readFileSync").mockImplementation((filePath) => {
       if (filePath === outputPath) {
         return `${ROUTE_CONTRACT_GENERATED_MARKER}\ngenerated-type-content`;

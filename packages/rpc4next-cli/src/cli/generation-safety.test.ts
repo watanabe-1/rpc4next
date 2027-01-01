@@ -106,6 +106,68 @@ describe("generation target safety", () => {
     },
   );
 
+  it.each([
+    ["out/rpc.ts", "out/rpc.ts/routes.ts"],
+    ["out/routes.ts/rpc.ts", "out/routes.ts"],
+  ])(
+    "rejects overlapping targets %s and %s before touching contracts",
+    (output, testManifestOutputPath) => {
+      const before = snapshot();
+      expect(
+        handleCli("app", output, { paramsFile: "contract.ts", testManifestOutputPath }, logger),
+      ).toBe(1);
+      expect(snapshot()).toEqual(before);
+      expect(fs.existsSync(path.join(tmpDir, "out"))).toBe(false);
+    },
+  );
+
+  it.each(["routes.ts", "routes.ts/nested.ts"])(
+    "rejects unresolved links in %s before writing any output",
+    (testManifestOutputPath) => {
+      const output = path.join(tmpDir, "pending.ts");
+      const link = path.join(tmpDir, "routes.ts");
+      fs.symlinkSync(output, link, process.platform === "win32" ? "junction" : "file");
+      const before = snapshot();
+
+      expect(
+        handleCli(
+          "app",
+          "pending.ts",
+          { paramsFile: "contract.ts", testManifestOutputPath },
+          logger,
+        ),
+      ).toBe(1);
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining("unresolved symbolic link"),
+      );
+      expect(fs.existsSync(output)).toBe(false);
+      expect(snapshot()).toEqual(before);
+    },
+  );
+
+  it("resolves directory aliases before checking target ancestors", () => {
+    const out = path.join(tmpDir, "out");
+    fs.mkdirSync(out);
+    fs.symlinkSync(out, path.join(tmpDir, "alias"), "junction");
+    const before = snapshot();
+    const options = { paramsFile: "contract.ts", testManifestOutputPath: "alias/rpc.ts/routes.ts" };
+
+    expect(handleCli("app", "out/rpc.ts", options, logger)).toBe(1);
+    expect(snapshot()).toEqual(before);
+  });
+
+  it("rejects an existing file in a missing manifest directory chain before writing", () => {
+    writeTree(tmpDir, { blocked: "handwritten" });
+    const before = snapshot();
+    const options = {
+      paramsFile: "contract.ts",
+      testManifestOutputPath: "blocked/nested/routes.ts",
+    };
+
+    expect(handleCli("app", "rpc.ts", options, logger)).toBe(1);
+    expect(snapshot()).toEqual(before);
+  });
+
   it("does not create output parents when target validation fails", () => {
     writeTree(tmpDir, { app: { c: { "contract.ts": "handwritten contract" } } });
     const mkdirSpy = vi.spyOn(fs, "mkdirSync");

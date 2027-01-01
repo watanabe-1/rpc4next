@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createUrl } from "./url";
 
@@ -209,6 +209,40 @@ describe("createUrl", () => {
     expect(result.relativePath).toContain("#filters");
   });
 
+  it("keeps populated queries when URLSearchParams has no size", () => {
+    const size = vi
+      .spyOn(URLSearchParams.prototype, "size", "get")
+      .mockReturnValue(undefined as never);
+    try {
+      expect(createUrl(["", "search"], {}, [])({ query: { q: "a b" } }).path).toBe("/search?q=a+b");
+    } finally {
+      size.mockRestore();
+    }
+  });
+
+  it("omits empty filters without dropping empty string values", () => {
+    const build = createUrl(["", "search"], {}, []);
+    expect(build({ query: { tag: [] } })).toEqual(build());
+    expect(build({ query: { tag: [] }, hash: "top" }).path).toBe("/search#top");
+    expect(build({ query: { tag: [], q: "" } }).path).toBe("/search?q=");
+  });
+
+  it("distinguishes a static name from a dynamic key at a later index", () => {
+    const result = createUrl(["", "_id", "_id"], { _id: "42" }, ["_id"], new Set([2]))();
+    expect(result.pathname).toBe("/_id/[id]");
+    expect(result.path).toBe("/_id/42");
+  });
+
+  it("normalizes repeated separators in static pathnames", () => {
+    const result = createUrl(["", "a", "", "b", "", "c"], {}, [])();
+    expect(result.pathname).toBe("/a/b/c");
+    expect(result.path).toBe("/a/b/c");
+  });
+
+  it("decodes all unreserved escapes and retains encoded delimiters", () => {
+    expect(createUrl(["", "%41%2F%7e%5F"], {}, [])().path).toBe("/A%2F~_");
+  });
+
   it("serializes array query values as repeated keys", () => {
     const result = createUrl(
       ["https://example.com", "search"],
@@ -413,6 +447,10 @@ describe("createUrl", () => {
     expect(result.relativePath).toBe("/patterns/%E3%81%ZZ");
     expect(result.path).toBe("https://example.com/patterns/%E3%81%ZZ");
     expect(result.pathname).toBe("/patterns/%E3%81%ZZ");
+  });
+
+  it("builds the root URL when both base and segments are omitted", () => {
+    expect(createUrl([], {}, [])().path).toBe("/");
   });
 
   it("builds the root path when there are no route segments", () => {

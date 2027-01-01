@@ -55,6 +55,10 @@ export const isStandardSchemaV1 = (value: unknown): value is StandardSchemaV1 =>
     "~standard" in value &&
     typeof value["~standard"] === "object" &&
     value["~standard"] !== null &&
+    "version" in value["~standard"] &&
+    value["~standard"].version === 1 &&
+    "vendor" in value["~standard"] &&
+    typeof value["~standard"].vendor === "string" &&
     "validate" in value["~standard"] &&
     typeof value["~standard"].validate === "function"
   );

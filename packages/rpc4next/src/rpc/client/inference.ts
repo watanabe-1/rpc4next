@@ -58,6 +58,28 @@ type ParsedPayloadByContentType<
         : Blob
   : never;
 
+// A single handler return type can carry both success and error statuses.
+type NarrowStatus<TStatus, TOk extends boolean> = TOk extends true
+  ? Extract<TStatus, SuccessfulHttpStatusCode>
+  : Exclude<TStatus, SuccessfulHttpStatusCode>;
+
+type GroupedResponse<TResponse, TOk extends boolean> =
+  TResponse extends RpcResponseMetadata<infer TData, infer TStatus, infer TContentType>
+    ? [NarrowStatus<TStatus, TOk>] extends [never]
+      ? never
+      : [TStatus] extends [NarrowStatus<TStatus, TOk>]
+        ? TResponse
+        : TResponse &
+            RpcResponseMetadata<TData, NarrowStatus<TStatus, TOk>, TContentType> & {
+              readonly status: NarrowStatus<TStatus, TOk>;
+              readonly ok: TOk;
+            }
+    : TResponse extends { readonly ok: boolean }
+      ? TOk extends true
+        ? Exclude<TResponse, { readonly ok: false }>
+        : Extract<TResponse, { readonly ok: false }>
+      : never;
+
 /** Infers the parsed success payload for a typed RPC response or response promise. */
 export type SuccessfulResponsePayload<TResponse> = [
   ResponseByOk<Awaited<TResponse>, true>,
@@ -157,9 +179,13 @@ export type InferRpcResponseType<
   TStatus extends RpcResponseInferStatus = "success",
   TSelect extends RpcResponseInferSelect = "payload",
 > = TStatus extends "success"
-  ? SuccessfulResponsePayload<RpcResponseSource<TMethodOrResponsePromise>>
+  ? TSelect extends "response"
+    ? GroupedResponse<RpcResponseSource<TMethodOrResponsePromise>, true>
+    : SuccessfulResponsePayload<RpcResponseSource<TMethodOrResponsePromise>>
   : TStatus extends "error"
-    ? ErrorResponsePayload<RpcResponseSource<TMethodOrResponsePromise>>
+    ? TSelect extends "response"
+      ? GroupedResponse<RpcResponseSource<TMethodOrResponsePromise>, false>
+      : ErrorResponsePayload<RpcResponseSource<TMethodOrResponsePromise>>
     : TStatus extends number
       ? TSelect extends "response"
         ? RpcResponseByStatus<TMethodOrResponsePromise, TStatus>

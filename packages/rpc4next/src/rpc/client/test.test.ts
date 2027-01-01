@@ -224,6 +224,59 @@ describe.each(["route", "page"] as const)("%s test client static encoding", (cli
   });
 });
 
+describe("in-process HEAD responses", () => {
+  type Endpoint = RpcEndpoint & { $head: () => Response };
+  type Paths = RpcGeneratedPathStructure<{ feed: Endpoint; missing: Endpoint; other: Endpoint }>;
+
+  it("discards the stream but preserves status and headers for explicit HEAD", async () => {
+    let cancelled = false;
+    const client = createRpcTestClient<Paths>([
+      {
+        pathname: "/feed",
+        methods: ["HEAD"],
+        load: async () => ({
+          HEAD: () =>
+            new Response(
+              new ReadableStream({
+                cancel() {
+                  cancelled = true;
+                },
+              }),
+              {
+                status: 202,
+                statusText: "Queued",
+                headers: { "content-length": "7" },
+              },
+            ),
+        }),
+      },
+    ]);
+    const response = await client.feed.$head();
+    expect(response.body).toBeNull();
+    expect(response.status).toBe(202);
+    expect(response.statusText).toBe("Queued");
+    expect(response.headers.get("content-length")).toBe("7");
+    expect(cancelled).toBe(true);
+  });
+
+  it("returns bodyless routing errors and preserves Allow", async () => {
+    const client = createRpcTestClient<Paths>([
+      {
+        pathname: "/other",
+        methods: ["POST"],
+        load: async () => ({ POST: () => new Response() }),
+      },
+    ]);
+    const missing = await client.missing.$head();
+    expect(missing.status).toBe(404);
+    expect(missing.body).toBeNull();
+    const other = await client.other.$head();
+    expect(other.status).toBe(405);
+    expect(other.headers.get("allow")).toBe("POST");
+    expect(other.body).toBeNull();
+  });
+});
+
 describe("createRpcTestClient route priority", () => {
   type Paths = RpcGeneratedPathStructure<{
     photo: { _id: RpcEndpoint & { $get: () => Response } };

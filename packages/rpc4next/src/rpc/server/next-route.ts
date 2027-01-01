@@ -397,7 +397,7 @@ const shouldValidateProcedureOutput = (
     return false;
   }
 
-  if (result.redirect) {
+  if (result.redirect !== undefined) {
     return false;
   }
 

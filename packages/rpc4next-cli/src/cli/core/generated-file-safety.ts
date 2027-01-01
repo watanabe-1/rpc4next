@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { getRealPathForContainment } from "./cli-paths.js";
 import { ROUTE_CONTRACT_GENERATED_MARKER } from "./generate-path-structure.js";
 
 export const isGeneratedFile = (filePath: string): boolean => {
@@ -41,8 +42,23 @@ export const statOutputTarget = (filePath: string) => {
     if (parent === current) break;
     current = parent;
   }
+  if (!fs.statSync(current).isDirectory()) {
+    throw new Error(`Generation target ${filePath} has a parent that is not a directory.`);
+  }
 
   return undefined;
+};
+
+export const assertTargetParents = (targets: Set<string>, label: string) => {
+  for (const target of targets) {
+    let parent = path.dirname(target);
+    while (parent !== path.dirname(parent)) {
+      if (targets.has(parent)) {
+        throw new Error(`${label} target collision: ${parent} is also a parent directory.`);
+      }
+      parent = path.dirname(parent);
+    }
+  }
 };
 
 export const validateGeneratedTargets = (filePaths: string[]): Set<string> => {
@@ -52,7 +68,7 @@ export const validateGeneratedTargets = (filePaths: string[]): Set<string> => {
   for (const filePath of filePaths) {
     assertNotNextReservedFile(filePath);
 
-    const key = generatedTargetKey(filePath);
+    const key = generatedTargetKey(getRealPathForContainment(path.resolve(filePath)));
 
     if (targets.has(key)) {
       throw new Error(`Generation target collision at ${filePath}: duplicate output path.`);
@@ -77,6 +93,11 @@ export const validateGeneratedTargets = (filePaths: string[]): Set<string> => {
       );
     }
   }
+
+  assertTargetParents(targets, "Generation");
+
+  // Stale contract cleanup also compares the original, lexical paths.
+  for (const filePath of filePaths) targets.add(generatedTargetKey(filePath));
 
   return targets;
 };

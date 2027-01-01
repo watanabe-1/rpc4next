@@ -236,7 +236,7 @@ export const normalizeProcedureResult = (
     return result;
   }
 
-  if (result.redirect) {
+  if (result.redirect !== undefined) {
     return routeContext.redirect(result.redirect, {
       headersInit: result.headers,
       status: (result.status ?? 307) as 307,
