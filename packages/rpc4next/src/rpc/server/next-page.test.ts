@@ -428,6 +428,23 @@ describe("createNextPage", () => {
     },
   );
 
+  it("rejects an empty middleware redirect before later query validation", async () => {
+    const built = procedure
+      .use(() => undefined)
+      .forRoute(pageRouteContract)
+      .params(paramsSchema)
+      .query(querySchema)
+      .handle(() => ({ body: "handler" }));
+    const page = basecreateNextPage(
+      { ...built, middlewares: [() => ({ redirect: "" })] },
+      () => "rendered",
+      { onError: () => "error", onValidationError: () => "invalid" },
+    );
+    await expect(
+      page({ params: Promise.resolve({ id: "1" }), searchParams: Promise.resolve({ tab: "bad" }) }),
+    ).resolves.toBe("error");
+  });
+
   it("executes middleware appended to a builder-made page procedure", async () => {
     const appended = vi.fn<() => { ctx: { authenticated: boolean } }>(() => ({
       ctx: { authenticated: true },

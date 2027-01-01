@@ -871,7 +871,18 @@ describe("createNextRoute", () => {
     ["a primitive", "invalid"],
     ["null metadata", { "~standard": null }],
     ["primitive metadata", { "~standard": "invalid" }],
-    ["a non-function validator", { "~standard": { validate: "invalid" } }],
+    [
+      "an unsupported version",
+      { "~standard": { version: 2, vendor: "test", validate: () => ({ value: 1 }) } },
+    ],
+    [
+      "a numeric vendor",
+      { "~standard": { version: 1, vendor: 42, validate: () => ({ value: 1 }) } },
+    ],
+    [
+      "a non-function validator",
+      { "~standard": { version: 1, vendor: "test", validate: "invalid" } },
+    ],
   ])("rejects %s as a runtime output schema", (_description, schema) => {
     expect(() =>
       createNextRoute(
@@ -906,6 +917,16 @@ describe("createNextRoute", () => {
       expect(response.headers.get("location")).toBe(`${origin}/feed`);
     },
   );
+
+  it("sends empty redirect destinations to the error handler instead of returning success", async () => {
+    const route = createNextRoute(
+      procedure.forRoute(staticRouteContract).handle(() => ({ redirect: "" })),
+    );
+    const response = await route(new NextRequest("https://example.com/api"), {
+      params: Promise.resolve({}),
+    });
+    expect(response.status).toBe(500);
+  });
 
   it("supports redirects from normalized procedure results", async () => {
     const route = createNextRoute(

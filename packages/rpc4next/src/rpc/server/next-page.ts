@@ -488,7 +488,7 @@ const assertPageTerminalResult = (result: Response | ProcedureResult | undefined
     );
   }
 
-  if (result.redirect) {
+  if (result.redirect !== undefined) {
     throw new Error(
       "Page procedures cannot render ProcedureResult redirects. Use next/navigation redirect() instead.",
     );
@@ -605,7 +605,7 @@ export const createNextPage = <
             | undefined;
           terminal = applyMiddlewareResult(executionContext, await middleware?.(executionContext));
           // These results cannot be rendered and should fail before further validation.
-          if (terminal instanceof Response || terminal?.redirect) break;
+          if (terminal instanceof Response || terminal?.redirect !== undefined) break;
         }
       }
       const result =
