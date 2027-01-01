@@ -12,9 +12,10 @@ export default defineConfig({
   },
   webServer: {
     command: "bun run dev:e2e",
-    env: { RPC_ORIGIN: "http://127.0.0.1:3100" },
+    env: { RPC_ORIGIN: "http://127.0.0.1:3100", RPC4NEXT_OPENAPI: "1" },
     url: "http://127.0.0.1:3100",
-    reuseExistingServer: !process.env.CI,
+    // The contract test needs a fresh document from this server's startup.
+    reuseExistingServer: false,
     timeout: 120_000,
   },
   projects: [
