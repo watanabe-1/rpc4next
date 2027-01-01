@@ -107,30 +107,32 @@ describe("Route params, query, body and request metadata", () => {
     });
   });
 
-  it("serves a procedure-based POST route with multipart form-data", async () => {
-    const { POST: procedureFormDataPost } =
-      await import("../../../app/api/procedure-form-data/route");
-    const formData = new FormData();
-    formData.set("displayName", "demo-user");
-    formData.set("avatar", new File(["avatar-bytes"], "avatar.png", { type: "image/png" }));
-    formData.append("tags", "alpha");
-    formData.append("tags", "beta");
+  it.each([{ tags: [] }, { tags: ["alpha"] }, { tags: ["alpha", "beta"] }])(
+    "serves multipart form-data with tags $tags",
+    async ({ tags }) => {
+      const { POST: procedureFormDataPost } =
+        await import("../../../app/api/procedure-form-data/route");
+      const formData = new FormData();
+      formData.set("displayName", "demo-user");
+      formData.set("avatar", new File(["avatar-bytes"], "avatar.png", { type: "image/png" }));
+      for (const tag of tags) formData.append("tags", tag);
 
-    const response = await procedureFormDataPost(
-      new NextRequest("http://127.0.0.1:3000/api/procedure-form-data", {
-        method: "POST",
-        body: formData,
-      }),
-      { params: Promise.resolve({}) },
-    );
+      const response = await procedureFormDataPost(
+        new NextRequest("http://127.0.0.1:3000/api/procedure-form-data", {
+          method: "POST",
+          body: formData,
+        }),
+        { params: Promise.resolve({}) },
+      );
 
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({
-      ok: true,
-      displayName: "demo-user",
-      filename: "avatar.png",
-      tags: ["alpha", "beta"],
-      source: "procedure-form-data",
-    });
-  });
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({
+        ok: true,
+        displayName: "demo-user",
+        filename: "avatar.png",
+        tags,
+        source: "procedure-form-data",
+      });
+    },
+  );
 });
