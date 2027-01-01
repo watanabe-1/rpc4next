@@ -63,6 +63,10 @@ describe("handleInitCommand", () => {
       expect(logger.info).toHaveBeenCalledWith(`created ${file}`);
     }
 
+    const errors = fs.readFileSync("app/_rpc/errors.ts", "utf8");
+    expect(errors.match(/console\.error\([^;]*\);/g)).toEqual([
+      'console.error("[rpc4next] Unexpected procedure error");',
+    ]);
     expect(fs.readFileSync("rpc4next.config.json", "utf8")).toBe(
       `${JSON.stringify(
         {

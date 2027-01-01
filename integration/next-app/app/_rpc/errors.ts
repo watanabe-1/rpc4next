@@ -5,14 +5,8 @@ export const appRpcErrors = defineRpcErrors({
   PLAN_REQUIRED: { status: 402, message: "Plan required" },
 });
 
-export const getErrorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
-
-export const routeOnError = ((error, { response }) => {
-  console.error("[rpc4next] Unexpected procedure error", {
-    message: getErrorMessage(error),
-    error,
-  });
+export const routeOnError = ((_error, { response }) => {
+  console.error("[rpc4next] Unexpected procedure error");
 
   return response.error("INTERNAL_SERVER_ERROR", {
     message: "Internal server error",
