@@ -9,4 +9,9 @@ export type {
   SuccessfulJsonPayload,
   SuccessfulResponsePayload,
 } from "./inference";
-export type { InferPageQuery, PageQueryInput, RpcClientCreationOptions } from "./types";
+export type {
+  DynamicPathProxyAsFunction,
+  InferPageQuery,
+  PageQueryInput,
+  RpcClientCreationOptions,
+} from "./types";

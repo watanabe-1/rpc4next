@@ -322,48 +322,95 @@ const runCliSmoke = async (cwd: string, cliPackageDir: string) => {
 
 // Resolve the published declarations from an isolated consumer, without workspace aliases.
 const checkConsumerTypes = async (cwd: string) => {
-  const entry = "consumer.ts";
   fs.writeFileSync(
-    path.join(cwd, entry),
+    path.join(cwd, "consumer.ts"),
     `import { createRpcClient } from "rpc4next/client";
-import { createRpcTestClient } from "rpc4next/client/test";
-import { procedure, type StandardSchemaV1 } from "rpc4next/server";
+import { createRouteProcedure, procedure, type StandardSchemaV1 } from "rpc4next/server";
 import { routeContract } from "./app/api/hello/route-contract";
 import type { PathStructure } from "./src/generated/rpc";
-import { testRoutes } from "./src/generated/rpc-test-manifest";
 
-const client = createRpcClient<PathStructure>("");
-const testClient = createRpcTestClient<PathStructure>(testRoutes);
+export const client = createRpcClient<PathStructure>("");
 client.api.hello.$get();
-testClient.api.hello.$get();
 // @ts-expect-error The generated route only exports GET.
 client.api.hello.$post();
 
 declare const schema: StandardSchemaV1<{ id: string }, { id: number }>;
-procedure.forRoute(routeContract).query(schema).handle(({ query }) => {
+export const shared = procedure.use(() => ({ ctx: { name: "fresh" } }));
+export const bound = shared.forRoute(routeContract).query(schema);
+export const preset = createRouteProcedure({ onError: () => ({ body: "failed" }) });
+export const { GET } = preset.forRoute(routeContract).query(schema).handle(({ query }) => {
   // @ts-expect-error The handler receives the transformed value.
   query.id.toUpperCase();
   return { body: query.id.toFixed() };
+}).get();
+`,
+  );
+  fs.writeFileSync(
+    path.join(cwd, "testing.ts"),
+    `import { createRpcTestClient, createRpcTestPageFileClient } from "rpc4next/client/test";
+import type { PathStructure } from "./src/generated/rpc";
+import { testRoutes } from "./src/generated/rpc-test-manifest";
+
+export const testClient = createRpcTestClient<PathStructure>(testRoutes);
+export const files = createRpcTestPageFileClient([
+  { file: "hello", pathname: "/hello/[id]", load: async () => ({ default: async () => "hello" }) },
+]);
+testClient.api.hello.$get();
+`,
+  );
+  const compile = (...args: string[]) =>
+    run(
+      nodeCommand,
+      [
+        "--no-global-search-paths",
+        path.join(cwd, "node_modules/typescript/bin/tsc"),
+        "--ignoreConfig",
+        "--strict",
+        "--skipLibCheck",
+        "--module",
+        "preserve",
+        "--target",
+        "es2022",
+        ...args,
+      ],
+      cwd,
+    );
+  // Loading both entry points together can mask a missing type export in either one.
+  for (const name of ["consumer", "testing"]) {
+    await compile(
+      "--declaration",
+      "--emitDeclarationOnly",
+      "--rootDir",
+      ".",
+      "--outDir",
+      "declarations",
+      `${name}.ts`,
+    );
+    const declaration = fs.readFileSync(path.join(cwd, "declarations", `${name}.d.ts`), "utf8");
+    if (/node_modules|rpc4next\/(dist|src)\//.test(declaration)) {
+      throw new Error("Consumer declarations reference private package paths");
+    }
+  }
+
+  fs.writeFileSync(
+    path.join(cwd, "verify.ts"),
+    `import { bound, client } from "./declarations/consumer";
+import { files, testClient } from "./declarations/testing";
+testClient.api.hello.$get();
+client.api.hello.$get();
+// @ts-expect-error Only GET is available after declaration emit.
+client.api.hello.$post();
+files.page("hello").$render({ params: { id: 1 } });
+// @ts-expect-error The dynamic segment is required.
+files.page("hello").$render();
+bound.handle(({ ctx, query }) => {
+  // @ts-expect-error The transformed value must still be numeric.
+  query.id.toUpperCase();
+  return { body: ctx.name.toUpperCase() + query.id.toFixed() };
 });
 `,
   );
-  await run(
-    nodeCommand,
-    [
-      "--no-global-search-paths",
-      path.join(cwd, "node_modules/typescript/bin/tsc"),
-      "--ignoreConfig",
-      "--noEmit",
-      "--strict",
-      "--skipLibCheck",
-      "--module",
-      "preserve",
-      "--target",
-      "es2022",
-      entry,
-    ],
-    cwd,
-  );
+  await compile("--noEmit", "verify.ts");
 };
 
 const main = async () => {

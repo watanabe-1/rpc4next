@@ -19,6 +19,8 @@ import type {
 
 export type { ContentType } from "../lib/content-type-types";
 export type { HttpStatusCode } from "../lib/http-status-code-types";
+/** Type names for declaration emit when exporting inferred procedures and handlers. */
+export type * from "./declaration-types";
 export { defineRpcErrors } from "./error";
 export type {
   DefaultRpcErrorCatalog,
