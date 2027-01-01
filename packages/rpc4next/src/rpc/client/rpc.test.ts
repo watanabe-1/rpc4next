@@ -20,6 +20,17 @@ type ChainWithCtx = Chain & {
   __value: Ctx; // short-circuit terminal value (no .call() collision)
 };
 
+describe("binding dynamic segments", () => {
+  it("snapshots catch-all arrays when binding a route", () => {
+    const create = makeCreateRpc((key, ctx) => (key === "__ctx" ? ctx : undefined));
+    const api = create("/", {}) as unknown as Chain;
+    const ids = ["a"];
+    const bound = api.___ids(ids) as ChainWithCtx;
+    ids.push("b");
+    expect(bound.__ctx.params).toEqual({ ___ids: ["a"] });
+  });
+});
+
 describe("apply trap fallback messages (nullish coalescing branches)", () => {
   const passthroughHandler: RpcProxyHandler = () => undefined;
   const create = makeCreateRpc(passthroughHandler);

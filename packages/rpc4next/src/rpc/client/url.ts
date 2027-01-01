@@ -21,10 +21,10 @@ const buildUrlSuffix = (url?: UrlOptions) => {
     }
   }
 
-  const query = searchParams ? `?${searchParams.toString()}` : "";
+  const query = searchParams?.toString() ?? "";
   const hash = url.hash ? `#${encodeURIComponent(url.hash)}` : "";
 
-  return query + hash;
+  return query ? `?${query}${hash}` : hash;
 };
 
 /** Keep malformed escapes intact when reading static segments or matching test requests. */
@@ -92,12 +92,13 @@ const getPathnameSegment = (segment: string) => {
   return safeDecodeSegment(segment);
 };
 
-const getPathParams = (params: PathParamsInput): PathParamsOutput => {
+const getPathParams = (params: PathParamsInput, normalizeKeys = true): PathParamsOutput => {
   const cleanedParams: PathParamsOutput = Object.create(null);
   for (const key in params) {
-    const cleanedKey = getParamName(key);
+    const cleanedKey = normalizeKeys ? getParamName(key) : key;
     const value = params[key];
-    cleanedParams[cleanedKey] = typeof value === "number" ? String(value) : value;
+    if (Array.isArray(value)) cleanedParams[cleanedKey] = [...value];
+    else cleanedParams[cleanedKey] = typeof value === "number" ? String(value) : value;
   }
 
   return cleanedParams;
@@ -192,7 +193,8 @@ export const createUrl = (
   }
 
   const dynamicPath = buildPathFromSegments(routeSegments);
-  const pathname = buildPathFromSegments(pathnameSegments);
+  // Slashes within decoded segments are data, including at segment boundaries.
+  const pathname = `/${pathnameSegments.filter(Boolean).join("/")}`;
   const cleanedParams = getPathParams(params);
   const basePath = baseUrl ? baseUrl.replace(/\/$/, "") : undefined;
 
@@ -201,7 +203,7 @@ export const createUrl = (
 
     return {
       pathname,
-      params: cleanedParams,
+      params: getPathParams(cleanedParams, false),
       path: basePath ? `${basePath}${relativePath}` : relativePath,
       relativePath,
     } as UrlResult;
