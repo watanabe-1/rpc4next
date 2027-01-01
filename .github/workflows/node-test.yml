@@ -18,19 +18,22 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read # needed for actions/checkout
-      pull-requests: write # needed for coverage comment on pull_request events
     strategy:
       matrix:
         os: [ubuntu-latest]
         node-version: [22, 24, aqua]
         # Test the minimum supported version and the version pinned in package.json.
         next-version: ["16.3.0", "from-package"]
+        exclude:
+          - os: ubuntu-latest
+            node-version: aqua
+            next-version: from-package
         include:
           - os: windows-latest
             node-version: aqua
             next-version: from-package
 
-    steps:
+    steps: &node-test-steps
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
@@ -112,6 +115,20 @@ jobs:
         with:
           comment-on: ${{ github.event_name == 'pull_request' && 'pr' || 'commit' }}
 
+  coverage:
+    name: Node test coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write # needed for coverage comments
+    strategy:
+      matrix:
+        os: [ubuntu-latest]
+        node-version: [aqua]
+        next-version: ["from-package"]
+    steps: *node-test-steps
+
   status-check:
     name: Node test status check
     runs-on: ubuntu-latest
@@ -119,13 +136,15 @@ jobs:
     if: always()
     needs:
       - node-test
+      - coverage
     steps:
       - name: Check required job result
         env:
+          COVERAGE_RESULT: ${{ needs.coverage.result }}
           NODE_TEST_RESULT: ${{ needs.node-test.result }}
         run: |
-          if [ "$NODE_TEST_RESULT" = "success" ]; then
+          if [ "$NODE_TEST_RESULT" = "success" ] && [ "$COVERAGE_RESULT" = "success" ]; then
             exit 0
           fi
-          echo "node-test result: $NODE_TEST_RESULT"
+          echo "node-test result: $NODE_TEST_RESULT, coverage result: $COVERAGE_RESULT"
           exit 1
