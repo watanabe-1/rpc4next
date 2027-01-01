@@ -1,250 +1,9 @@
-import { createRpcClient, type TypedRpcResponse } from "rpc4next/client";
-import type { ContentType, HttpStatusCode, RouteValidationErrorContext } from "rpc4next/server";
+import { createRpcClient } from "rpc4next/client";
 
 import type { PathStructure } from "@/generated/rpc";
-import type { rpcClient } from "@/lib/rpc-client";
 import { serverRpcOrigin } from "@/lib/server-rpc-origin";
 
 export const dynamic = "force-dynamic";
-
-type SharedProcedureOnErrorResponse = TypedRpcResponse<
-  {
-    error: {
-      code: "INTERNAL_SERVER_ERROR";
-      message: string;
-      details?: unknown;
-    };
-  },
-  500,
-  "application/json"
->;
-type SharedProcedureValidationErrorResponse = TypedRpcResponse<
-  {
-    error: {
-      code: "BAD_REQUEST";
-      message: string;
-      details?: {
-        target: RouteValidationErrorContext["target"];
-        issues: Array<{
-          message: string;
-          path: string[];
-        }>;
-      };
-    };
-  },
-  400,
-  "application/json"
->;
-
-const createServerRpcClient = async () => {
-  return createRpcClient<PathStructure>(serverRpcOrigin(), { cookieMode: "explicit" });
-};
-
-type ProcedureContractGet = ReturnType<
-  (typeof rpcClient.api)["procedure-contract"]["_userId"]
->["$get"];
-type ProcedureContractResponse = Awaited<ReturnType<ProcedureContractGet>>;
-type ExpectedProcedureContractResponse =
-  | TypedRpcResponse<
-      {
-        ok: true;
-        userId: string;
-        includePosts: boolean;
-        source: "procedure-contract";
-        requestId: string;
-      },
-      200,
-      "application/json"
-    >
-  | TypedRpcResponse<
-      {
-        error: {
-          code: "BAD_REQUEST";
-          message: string;
-          details?: unknown;
-        };
-      },
-      400,
-      "application/json"
-    >
-  | SharedProcedureOnErrorResponse;
-const _procedureContractFromActual: ExpectedProcedureContractResponse =
-  {} as ProcedureContractResponse;
-const _procedureContractFromExpected: ProcedureContractResponse =
-  {} as ExpectedProcedureContractResponse;
-
-type ProcedureSubmitPost = (typeof rpcClient.api)["procedure-submit"]["$post"];
-type ProcedureSubmitResponse = Awaited<ReturnType<ProcedureSubmitPost>>;
-type ExpectedProcedureSubmitResponse =
-  | TypedRpcResponse<
-      {
-        ok: true;
-        title: string;
-        header: string;
-        session: string;
-        source: "procedure-submit";
-      },
-      201,
-      "application/json"
-    >
-  | TypedRpcResponse<
-      {
-        error: {
-          code: "BAD_REQUEST";
-          message: string;
-          details?: unknown;
-        };
-      },
-      400,
-      "application/json"
-    >
-  | SharedProcedureOnErrorResponse;
-const _procedureSubmitFromActual: ExpectedProcedureSubmitResponse = {} as ProcedureSubmitResponse;
-const _procedureSubmitFromExpected: ProcedureSubmitResponse = {} as ExpectedProcedureSubmitResponse;
-
-type ProcedureGuardedGet = ReturnType<
-  (typeof rpcClient.api)["procedure-guarded"]["_userId"]
->["$get"];
-type ProcedureGuardedResponse = Awaited<ReturnType<ProcedureGuardedGet>>;
-type ExpectedProcedureGuardedResponse =
-  | TypedRpcResponse<
-      {
-        ok: true;
-        userId: string;
-        includeDrafts: boolean;
-        role: "reader" | "editor";
-        organizationId: string;
-        plan: "pro" | "enterprise";
-        source: "procedure-guarded";
-        requestId: string;
-        traceId: string;
-      },
-      200,
-      "application/json"
-    >
-  | TypedRpcResponse<
-      {
-        error: {
-          code: "BAD_REQUEST";
-          message: string;
-          details?: unknown;
-        };
-      },
-      400,
-      "application/json"
-    >
-  | TypedRpcResponse<
-      {
-        error: {
-          code: "INTERNAL_SERVER_ERROR";
-          message: string;
-          details?: unknown;
-        };
-      },
-      500,
-      "application/json"
-    >
-  | TypedRpcResponse<
-      {
-        error: {
-          code: "UNAUTHORIZED";
-          message: string;
-          details?: { reason: "missing_demo_user" };
-        };
-      },
-      401,
-      "application/json"
-    >
-  | TypedRpcResponse<
-      {
-        error: {
-          code: "FORBIDDEN";
-          message: string;
-          details?: { reason: "suspended_account" };
-        };
-      },
-      403,
-      "application/json"
-    >
-  | TypedRpcResponse<
-      {
-        error: {
-          code: "FORBIDDEN";
-          message: string;
-          details?: { reason: "editor_only" };
-        };
-      },
-      403,
-      "application/json"
-    >
-  | TypedRpcResponse<
-      {
-        error: {
-          code: "PLAN_REQUIRED";
-          message: string;
-          details?: { reason: "plan_upgrade_required" };
-        };
-      },
-      402,
-      "application/json"
-    >;
-const _procedureGuardedFromActual: ExpectedProcedureGuardedResponse =
-  {} as ProcedureGuardedResponse;
-const _procedureGuardedFromExpected: ProcedureGuardedResponse =
-  {} as ExpectedProcedureGuardedResponse;
-
-type ProcedureValidationBranchGet = (typeof rpcClient.api)["procedure-validation-branch"]["$get"];
-type ProcedureValidationBranchResponse = Awaited<ReturnType<ProcedureValidationBranchGet>>;
-type ExpectedProcedureValidationBranchResponse =
-  | TypedRpcResponse<
-      {
-        ok: true;
-        source: "procedure-validation-branch";
-        page: number | null;
-      },
-      200,
-      "application/json"
-    >
-  | TypedRpcResponse<
-      {
-        error: {
-          code: "BAD_REQUEST";
-          message: string;
-          details?: unknown;
-        };
-      },
-      400,
-      "application/json"
-    >
-  | TypedRpcResponse<
-      {
-        ok: false;
-        source: "procedure-validation-branch";
-        target: "query";
-        issueCount: number | null;
-        receivedPage?: string;
-      },
-      HttpStatusCode,
-      ContentType
-    >
-  | SharedProcedureOnErrorResponse;
-const _procedureValidationBranchFromActual: ExpectedProcedureValidationBranchResponse =
-  {} as ProcedureValidationBranchResponse;
-
-type NativeResponseGet = (typeof rpcClient.api)["next-native-response"]["$get"];
-type NativeResponse = Awaited<ReturnType<NativeResponseGet>>;
-type ExpectedNativeResponse = TypedRpcResponse<unknown, HttpStatusCode, ContentType>;
-const _nativeResponseFromActual: ExpectedNativeResponse = {} as NativeResponse;
-const _nativeResponseFromExpected: NativeResponse = {} as ExpectedNativeResponse;
-
-type RedirectGet = (typeof rpcClient.api)["redirect-me"]["$get"];
-type RedirectResponse = Awaited<ReturnType<RedirectGet>>;
-type ExpectedRedirectResponse =
-  | TypedRpcResponse<undefined, 307, "">
-  | SharedProcedureValidationErrorResponse
-  | SharedProcedureOnErrorResponse;
-const _redirectFromActual: ExpectedRedirectResponse = {} as RedirectResponse;
-const _redirectFromExpected: RedirectResponse = {} as ExpectedRedirectResponse;
 
 type ResponsePreview = {
   status: number;
@@ -287,7 +46,9 @@ const readResponsePreview = async (response: Response): Promise<ResponsePreview>
 };
 
 export default async function ProcedureExamplesPage() {
-  const serverRpcClient = await createServerRpcClient();
+  const serverRpcClient = createRpcClient<PathStructure>(serverRpcOrigin(), {
+    cookieMode: "explicit",
+  });
   const [
     procedureContractResponse,
     procedureSubmitResponse,
@@ -345,7 +106,7 @@ export default async function ProcedureExamplesPage() {
     }, 400, "application/json">
   | TypedRpcResponse<InternalServerErrorBody, 500, "application/json">;`,
       whyItLooksLikeThat:
-        "params/query/output are all declared on one procedure, so the client gets a tight success shape plus validation and shared default error branches.",
+        "The procedure validates the path and query. Check response.ok before reading the user data because validation and shared error handlers can also return a response.",
       runtime: await readResponsePreview(procedureContractResponse),
     },
     {
@@ -375,7 +136,7 @@ export default async function ProcedureExamplesPage() {
     }, 400, "application/json">
   | TypedRpcResponse<InternalServerErrorBody, 500, "application/json">;`,
       whyItLooksLikeThat:
-        "json/header/cookie contracts become required client inputs, and the declared output keeps the success branch precise at status 201 while the shared default error branch remains visible.",
+        "The request needs a JSON title, a header, and a session cookie. The client infers the 201 response body from the handler's return value. This route has no output schema.",
       runtime: await readResponsePreview(procedureSubmitResponse),
     },
     {
@@ -392,6 +153,7 @@ export default async function ProcedureExamplesPage() {
   | TypedRpcResponse<BadRequestBody, 400, "application/json">
   | TypedRpcResponse<InternalServerErrorBody, 500, "application/json">
   | TypedRpcResponse<UnauthorizedBody, 401, "application/json">
+  | TypedRpcResponse<PlanRequiredBody, 402, "application/json">
   | TypedRpcResponse<ForbiddenSuspendedBody, 403, "application/json">
   | TypedRpcResponse<ForbiddenEditorOnlyBody, 403, "application/json">;`,
       whyItLooksLikeThat:
@@ -456,12 +218,16 @@ export default async function ProcedureExamplesPage() {
     <main>
       <h1>Procedure examples</h1>
       <p>
-        This page calls the live integration routes through <code>rpcClient</code> and compares how
-        their response types are inferred.
+        This page calls the live integration routes through <code>rpcClient</code>. The examples run
+        on the server and set <code>cookieMode</code> to <code>"explicit"</code> so the POST request
+        can supply its own session cookie.
       </p>
+      <pre>{`const rpcClient = createRpcClient<PathStructure>(serverRpcOrigin(), {
+  cookieMode: "explicit",
+});`}</pre>
       <p>
-        The comparison is easiest to read as a pattern table: the more explicit route contracts
-        rpc4next has, the narrower the generated client response type becomes.
+        Each request produces one response. Compare its status with the possible responses listed
+        above it. For example, the guarded request omits the user header, so it returns 401.
       </p>
       {examples.map((example) => (
         <section key={example.title}>
