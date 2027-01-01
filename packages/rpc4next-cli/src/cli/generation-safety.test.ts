@@ -144,7 +144,7 @@ describe("generation target safety", () => {
     expect(handleCli("app", "rpc.ts", { paramsFile: "contract.ts", check }, logger)).toBe(1);
     expect(logger.error).toHaveBeenLastCalledWith(
       expect.stringContaining(
-        `${path.join(tmpDir, "app", "c", "contract.ts")}: existing file has no rpc4next generated marker`,
+        `${path.join(tmpDir, "app", "c", "contract.ts")}: existing file lacks the exact rpc4next generated marker on the first line`,
       ),
     );
     expect(snapshot()).toEqual(before);
@@ -158,7 +158,7 @@ describe("generation target safety", () => {
     expect(handleCli("app", "rpc.ts", { paramsFile: "contract.ts" }, logger)).toBe(1);
     expect(logger.error).toHaveBeenLastCalledWith(
       expect.stringContaining(
-        `${toPosixPath(path.join(tmpDir, fileName))}: existing file has no rpc4next generated marker`,
+        `${toPosixPath(path.join(tmpDir, fileName))}: existing file lacks the exact rpc4next generated marker on the first line`,
       ),
     );
     expect(snapshot()).toEqual(before);
@@ -265,6 +265,32 @@ describe("generation target safety", () => {
       ).toThrow("same file as");
       expect(snapshot()).toEqual(before);
     });
+  });
+
+  it.each([
+    `export const marker = "${ROUTE_CONTRACT_GENERATED_MARKER}";`,
+    `// handwritten\n${ROUTE_CONTRACT_GENERATED_MARKER}`,
+    `${ROUTE_CONTRACT_GENERATED_MARKER} example`,
+  ])("protects handwritten active and stale contracts containing %s", (content) => {
+    const contract = { "contract.ts": content };
+    writeTree(tmpDir, { app: { a: contract, stale: contract } });
+    const before = snapshot();
+    const options = { paramsFile: "contract.ts" };
+
+    expect(handleCli("app", "rpc.ts", options, logger)).toBe(1);
+    expect(snapshot()).toEqual(before);
+
+    writeTree(tmpDir, { app: { a: { "contract.ts": generated } } });
+    expect(handleCli("app", "rpc.ts", options, logger)).toBe(0);
+    expect(fs.readFileSync(path.join(tmpDir, "app/stale/contract.ts"), "utf8")).toBe(content);
+  });
+
+  it("recognizes generated headers with a BOM and CRLF", () => {
+    const content = `\uFEFF${ROUTE_CONTRACT_GENERATED_MARKER}\r\nstale`;
+    writeTree(tmpDir, { "rpc.ts": content, app: { stale: { "contract.ts": content } } });
+
+    expect(handleCli("app", "rpc.ts", { paramsFile: "contract.ts" }, logger)).toBe(0);
+    expect(fs.existsSync(path.join(tmpDir, "app/stale/contract.ts"))).toBe(false);
   });
 
   it("preserves generated files with a different name during stale contract cleanup", () => {

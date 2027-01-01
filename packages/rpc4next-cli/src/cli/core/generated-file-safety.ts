@@ -3,6 +3,12 @@ import path from "node:path";
 
 import { ROUTE_CONTRACT_GENERATED_MARKER } from "./generate-path-structure.js";
 
+export const isGeneratedFile = (filePath: string): boolean => {
+  const [firstLine] = fs.readFileSync(filePath, "utf8").split(/\r?\n/, 1);
+
+  return firstLine?.replace(/^\uFEFF/, "") === ROUTE_CONTRACT_GENERATED_MARKER;
+};
+
 export const assertNotNextReservedFile = (filePath: string): void => {
   const fileName = path.basename(filePath).toLowerCase();
   const reservedCodeFile =
@@ -47,12 +53,9 @@ export const validateGeneratedTargets = (filePaths: string[]): Set<string> => {
       existingTargets.set(identity, filePath);
     }
 
-    if (
-      fs.existsSync(filePath) &&
-      !fs.readFileSync(filePath, "utf8").includes(ROUTE_CONTRACT_GENERATED_MARKER)
-    ) {
+    if (fs.existsSync(filePath) && !isGeneratedFile(filePath)) {
       throw new Error(
-        `Generation target collision at ${filePath}: existing file has no rpc4next generated marker.`,
+        `Generation target collision at ${filePath}: existing file lacks the exact rpc4next generated marker on the first line.`,
       );
     }
   }
