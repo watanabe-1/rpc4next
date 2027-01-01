@@ -498,6 +498,11 @@ const applyParsedProcedureOutput = (
     throw getParsedOutputReflectionError("body");
   }
 
+  // Let Fetch infer the new body's type and multipart boundary unless the caller set it.
+  if (helperMetadata.inferredContentType === headers.get("content-type")) {
+    headers.delete("content-type");
+  }
+
   return routeContext.body(parsedValue, init);
 };
 

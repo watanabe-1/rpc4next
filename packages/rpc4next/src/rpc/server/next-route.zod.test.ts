@@ -1421,6 +1421,57 @@ describe("createNextRoute zod integration", () => {
     await expect(response.text()).resolves.toBe("DRAFT-POST");
   });
 
+  it.each(["string", "multipart"])(
+    "infers a new multipart boundary when rebuilding a %s response.body",
+    async (source) => {
+      const route = createNextRoute(
+        procedure
+          .forRoute(staticRouteContract)
+          .output(
+            z.union([z.string(), z.instanceof(FormData)]).transform(() => {
+              const form = new FormData();
+              form.set("state", "published");
+
+              return form;
+            }),
+          )
+          .handle(({ response }) => response.body(source === "string" ? "draft" : new FormData())),
+        { method: "GET" },
+      );
+
+      const response = await route(new NextRequest("http://127.0.0.1:3000/api"), {
+        params: Promise.resolve({}),
+      });
+
+      expect((await response.formData()).get("state")).toBe("published");
+    },
+  );
+
+  it.each(["initial", "override"])("preserves the %s response.body content type", async (mode) => {
+    const contentType = mode === "initial" ? "text/plain;charset=UTF-8" : "text/csv";
+    const route = createNextRoute(
+      procedure
+        .forRoute(staticRouteContract)
+        .output(z.string().transform(() => new Blob(["published"], { type: "text/html" })))
+        .handle(({ response }) => {
+          const headersInit = new Headers();
+          if (mode === "initial") headersInit.set("content-type", contentType);
+          const result = response.body("draft", { headersInit });
+          if (mode === "override") result.headers.set("content-type", contentType);
+
+          return result;
+        }),
+      { method: "GET" },
+    );
+
+    const response = await route(new NextRequest("http://127.0.0.1:3000/api"), {
+      params: Promise.resolve({}),
+    });
+
+    expect(response.headers.get("content-type")).toBe(contentType);
+    await expect(response.text()).resolves.toBe("published");
+  });
+
   it("allows a parsed null value as an empty response.body", async () => {
     const route = createNextRoute(
       procedure
@@ -1436,6 +1487,7 @@ describe("createNextRoute zod integration", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toBeNull();
+    expect(response.headers.has("content-type")).toBe(false);
     await expect(response.text()).resolves.toBe("");
   });
 
