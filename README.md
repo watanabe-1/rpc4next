@@ -377,12 +377,73 @@ rpc.nested["%74hen"].$url(); // /nested/then
 The escape keeps RPC proxies from being mistaken for Promises by `await` or
 `Promise.resolve`. Regenerate existing clients and update accesses to `then`;
 other static keys are unchanged.
-The CLI also writes a test-only manifest next to the generated client type,
+The CLI also writes a server-only manifest next to the generated client type,
 such as `src/generated/rpc-test-manifest.ts` for `src/generated/rpc.ts`. This file
-loads route handlers and pages directly, so keep it in server-side test code and out of
+loads route handlers and pages directly for tests and OpenAPI export. Keep it out of
 browser client code. Set `testManifestOutputPath` in `rpc4next.config.json` to
 place that manifest somewhere else; when it is omitted, the CLI keeps deriving
 the manifest path from `outputPath`.
+
+#### Export OpenAPI 3.1
+
+Use `createOpenApiDocument` from `rpc4next/server` to describe selected GET and
+POST procedures with explicit `.output()` schemas. The command runs the
+project's Next.js development startup hooks, including application imports.
+Only run it in trusted projects with the required environment available.
+
+Add this block to your Next.js `instrumentation.ts` registration function.
+Adjust the manifest import and operation to match your project.
+
+```ts
+export async function register() {
+  const output = process.env.RPC4NEXT_OPENAPI_OUTPUT;
+  if (process.env.NEXT_RUNTIME === "nodejs" && output) {
+    const { writeFile } = await import("node:fs/promises");
+    const { createOpenApiDocument } = await import("rpc4next/server");
+    const { testRoutes } = await import("./src/generated/rpc-test-manifest");
+    const document = await createOpenApiDocument(testRoutes, {
+      info: { title: "Posts", version: "1.0.0" },
+      operations: [
+        {
+          method: "POST",
+          pathname: "/api/posts",
+          status: 201,
+          description: "Post created",
+          errors: { 400: "Invalid title" },
+        },
+      ],
+    });
+    await writeFile(output, JSON.stringify(document));
+  }
+}
+```
+
+Stop any dev server using the same Next.js build directory. From the app root run
+
+```sh
+npx next typegen
+npx rpc4next
+npx rpc4next openapi
+```
+
+For a separate CI job with committed generated files, run
+
+```sh
+npx next typegen
+npx rpc4next --check
+npx rpc4next openapi --check
+```
+
+The default target is `openapi.json`. Pass `--output docs/public.openapi.json`
+to choose an existing project directory and a name ending in `.openapi.json`.
+Check mode fails on missing or stale output and leaves the document untouched.
+Next.js can still update its cache and project files during startup.
+
+Use ordinary dynamic segments, scalar string parameters and flat JSON objects
+with string or boolean fields. Standard JSON Schema conversion is required.
+Explicit statuses describe the HTTP behavior and do not change it. Review
+`x-coverage` before sharing the document because it lists excluded paths and
+incomplete responses. See the [fixture, supported schemas and renderer setup](https://github.com/watanabe-1/rpc4next/blob/main/integration/next-app/OPENAPI.md).
 
 #### Route Export Detection
 

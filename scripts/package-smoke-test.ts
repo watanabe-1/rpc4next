@@ -327,13 +327,22 @@ const checkConsumerTypes = async (cwd: string) => {
     path.join(cwd, entry),
     `import { createRpcClient } from "rpc4next/client";
 import { createRpcTestClient } from "rpc4next/client/test";
-import { procedure, type StandardSchemaV1 } from "rpc4next/server";
+import { createOpenApiDocument, procedure, type OpenApiOptions, type StandardSchemaV1 } from "rpc4next/server";
 import { routeContract } from "./app/api/hello/route-contract";
 import type { PathStructure } from "./src/generated/rpc";
 import { testRoutes } from "./src/generated/rpc-test-manifest";
 
 const client = createRpcClient<PathStructure>("");
 const testClient = createRpcTestClient<PathStructure>(testRoutes);
+const options: OpenApiOptions = {
+  info: { title: "Consumer", version: "1" },
+  operations: [{ method: "GET", pathname: "/api/hello", status: 200, description: "Hello" }],
+};
+void createOpenApiDocument(testRoutes, options).then((document) => {
+  const response = document.paths["/api/hello"].get.responses[200];
+  response.description.toUpperCase();
+  response.content["application/json"].schema?.properties;
+});
 client.api.hello.$get();
 testClient.api.hello.$get();
 // @ts-expect-error The generated route only exports GET.

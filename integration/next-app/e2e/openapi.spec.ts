@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import { z } from "zod";
 
 test("Next server contracts match the HTTP wire format", async ({ request }) => {
-  const document = JSON.parse(await readFile(".next/openapi.json", "utf8"));
+  const document = JSON.parse(await readFile(".next/fixture.openapi.json", "utf8"));
+  expect(document.openapi).toBe("3.1.0");
   const template = "/api/procedure-contract/{userId}";
   const get = document.paths[template].get;
   expect(get.parameters).toEqual([

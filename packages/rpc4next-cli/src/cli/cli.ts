@@ -6,6 +6,7 @@ import { loadCliConfig } from "./config.js";
 import { EXIT_FAILURE, EXIT_SUCCESS } from "./constants.js";
 import { handleInitCommand } from "./init/init-command.js";
 import { createLogger } from "./logger.js";
+import { exportOpenApi } from "./openapi.js";
 import type { CliOptions, Logger } from "./types.js";
 
 /**
@@ -35,6 +36,7 @@ Generate RPC client type definitions based on the Next.js path structure.
 
 Usage:
   rpc4next init [--dry-run] [--force]
+  rpc4next openapi [--output openapi.json] [--check]
   rpc4next <baseDir> <outputPath> [options]
   rpc4next [options]
 
@@ -52,6 +54,11 @@ Arguments:
 Init options:
   --dry-run                    Show files that would be created without writing
   --force                      Overwrite existing files when initializing
+
+OpenAPI options:
+  -o, --output <path>          Write openapi.json or *.openapi.json in the project
+  -c, --check                  Compare without writing the document
+  Requires Next.js instrumentation and an up-to-date RPC manifest.
 
 Generation options:
   -w, --watch                  Regenerate on file changes
@@ -96,6 +103,41 @@ function extractParamsFile(args: string[]) {
 export const runCli = (argv: string[], logger: Logger = createLogger()) => {
   try {
     const userArgs = normalizeUserArgs(argv);
+
+    if (userArgs[0] === "openapi") {
+      const { values } = parseArgs({
+        args: userArgs.slice(1),
+        options: {
+          output: { type: "string", short: "o", default: "openapi.json" },
+          check: { type: "boolean", short: "c", default: false },
+          help: { type: "boolean", short: "h" },
+        },
+        allowPositionals: false,
+        strict: true,
+      });
+      if (values.help) {
+        printHelp(logger);
+
+        return process.exit(0);
+      }
+
+      void exportOpenApi(values.output, values.check).then(
+        () => {
+          logger.success(
+            `OpenAPI document ${values.check ? "is current" : "written"}: ${values.output}`,
+          );
+          process.exit(0);
+        },
+        (error: unknown) => {
+          logger.error(
+            `OpenAPI export failed: ${error instanceof Error ? error.message : String(error)}`,
+          );
+          process.exit(1);
+        },
+      );
+
+      return;
+    }
 
     if (userArgs[0] === "init") {
       const { values } = parseArgs({
