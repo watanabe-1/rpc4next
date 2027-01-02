@@ -7,6 +7,22 @@
 - **client:** **Breaking:** Remove `$match()`, `createRpcHelper`, and the `rpc4next/client/helper` entry point. URL parsing and matching should be handled by the application. Regenerate clients: static `$match` route keys are now emitted as `$match` instead of `%24match`.
 - **client:** Convert numeric dynamic route inputs to strings in `$url().params` to match the generated result types ([#799](https://github.com/watanabe-1/rpc4next/issues/799)). Numeric inputs remain supported; code relying on numeric result params now receives strings.
 
+## [0.19.0](https://github.com/watanabe-1/rpc4next/compare/rpc4next-v0.18.0...rpc4next-v0.19.0) (2027-01-02)
+
+
+### Features
+
+* **openapi:** Expand contract coverage and isolate export diagnostics ([#934](https://github.com/watanabe-1/rpc4next/issues/934)) ([634143a](https://github.com/watanabe-1/rpc4next/commit/634143a195610681052cab6b1dd06254834ef193))
+* **openapi:** Export OpenAPI 3.1 from selected procedure contracts ([#928](https://github.com/watanabe-1/rpc4next/issues/928)) ([3c999b7](https://github.com/watanabe-1/rpc4next/commit/3c999b76e4d5d46314b1b5fc2b304fbb63bcd7d8)), refs [#926](https://github.com/watanabe-1/rpc4next/issues/926)
+
+
+### Bug Fixes
+
+* **monorepo:** Correct CLI previews and reject lossy OpenAPI inputs ([4926228](https://github.com/watanabe-1/rpc4next/commit/4926228676d02c897e3aeee79751d3ab78cda4cf))
+* **monorepo:** Guard generated outputs and align RPC response contracts ([#940](https://github.com/watanabe-1/rpc4next/issues/940)) ([f8f2324](https://github.com/watanabe-1/rpc4next/commit/f8f232460e6f8361e718adc4efb1f831f359b893))
+* **monorepo:** Preserve consumer types and validate CLI configuration ([#929](https://github.com/watanabe-1/rpc4next/issues/929)) ([56c1e01](https://github.com/watanabe-1/rpc4next/commit/56c1e0183b074a921dbc27c21c45b2cc6ed04b7a))
+* **monorepo:** Refresh body media types and check generated fixtures ([#932](https://github.com/watanabe-1/rpc4next/issues/932)) ([47938b1](https://github.com/watanabe-1/rpc4next/commit/47938b1f5a70e96a49633311b0aa836446e281d1))
+
 ## [0.18.0](https://github.com/watanabe-1/rpc4next/compare/rpc4next-v0.17.0...rpc4next-v0.18.0) (2026-12-05)
 
 ### Features

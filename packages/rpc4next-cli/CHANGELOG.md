@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.14.0](https://github.com/watanabe-1/rpc4next/compare/rpc4next-cli-v0.13.0...rpc4next-cli-v0.14.0) (2027-01-02)
+
+
+### Features
+
+* **openapi:** Expand contract coverage and isolate export diagnostics ([#934](https://github.com/watanabe-1/rpc4next/issues/934)) ([634143a](https://github.com/watanabe-1/rpc4next/commit/634143a195610681052cab6b1dd06254834ef193))
+* **openapi:** Export OpenAPI 3.1 from selected procedure contracts ([#928](https://github.com/watanabe-1/rpc4next/issues/928)) ([3c999b7](https://github.com/watanabe-1/rpc4next/commit/3c999b76e4d5d46314b1b5fc2b304fbb63bcd7d8)), refs [#926](https://github.com/watanabe-1/rpc4next/issues/926)
+
+
+### Bug Fixes
+
+* **monorepo:** Correct CLI previews and reject lossy OpenAPI inputs ([4926228](https://github.com/watanabe-1/rpc4next/commit/4926228676d02c897e3aeee79751d3ab78cda4cf))
+* **monorepo:** Guard generated outputs and align RPC response contracts ([#940](https://github.com/watanabe-1/rpc4next/issues/940)) ([f8f2324](https://github.com/watanabe-1/rpc4next/commit/f8f232460e6f8361e718adc4efb1f831f359b893))
+* **monorepo:** Harden CLI output checks, error logs and CI permissions ([#937](https://github.com/watanabe-1/rpc4next/issues/937)) ([1d8e9b6](https://github.com/watanabe-1/rpc4next/commit/1d8e9b65d0ae80849bff5dbecb1a97bb7ef0bfb0))
+* **monorepo:** Preserve consumer types and validate CLI configuration ([#929](https://github.com/watanabe-1/rpc4next/issues/929)) ([56c1e01](https://github.com/watanabe-1/rpc4next/commit/56c1e0183b074a921dbc27c21c45b2cc6ed04b7a))
+* **monorepo:** Protect handwritten files and clarify E2E server setup ([e46f07c](https://github.com/watanabe-1/rpc4next/commit/e46f07cef5b2774040d04b62a86f645cc3b5684f))
+
 ## [0.13.0](https://github.com/watanabe-1/rpc4next/compare/rpc4next-cli-v0.12.2...rpc4next-cli-v0.13.0) (2026-12-05)
 
 ### Features
