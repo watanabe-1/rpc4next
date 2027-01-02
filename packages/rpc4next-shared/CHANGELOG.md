@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/watanabe-1/rpc4next/compare/rpc4next-shared-v0.3.1...rpc4next-shared-v0.3.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **monorepo:** Guard generated outputs and align RPC response contracts ([#940](https://github.com/watanabe-1/rpc4next/issues/940)) ([f8f2324](https://github.com/watanabe-1/rpc4next/commit/f8f232460e6f8361e718adc4efb1f831f359b893))
+
 ## [0.3.1](https://github.com/watanabe-1/rpc4next/compare/rpc4next-shared-v0.3.0...rpc4next-shared-v0.3.1) (2026-11-15)
 
 ### Bug Fixes
